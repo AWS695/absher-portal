@@ -1,18 +1,30 @@
 import { useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ServiceCard } from "@/components/ui/service-card";
-import { serviceTypes } from "@shared/schema";
+import { serviceTypes, serviceCategories } from "@shared/schema";
 import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Search, Car, IdCard, CreditCard, LayoutGrid } from "lucide-react";
+
+const categoryIcons: Record<string, typeof Car> = {
+  all: LayoutGrid,
+  vehicles: Car,
+  identity: IdCard,
+  licenses: CreditCard,
+};
 
 export default function ServicesPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState("all");
 
-  const filteredServices = serviceTypes.filter(
-    (service) =>
+  const filteredServices = serviceTypes.filter((service) => {
+    const matchesSearch =
       service.title.includes(searchQuery) ||
-      service.description.includes(searchQuery)
-  );
+      service.description.includes(searchQuery);
+    const matchesCategory =
+      activeCategory === "all" || service.category === activeCategory;
+    return matchesSearch && matchesCategory;
+  });
 
   return (
     <MainLayout>
@@ -38,12 +50,31 @@ export default function ServicesPage() {
           </div>
         </div>
 
+        <div className="flex flex-wrap gap-2">
+          {serviceCategories.map((category) => {
+            const Icon = categoryIcons[category.id] || LayoutGrid;
+            return (
+              <Button
+                key={category.id}
+                variant={activeCategory === category.id ? "default" : "outline"}
+                size="sm"
+                onClick={() => setActiveCategory(category.id)}
+                className="gap-2"
+                data-testid={`button-category-${category.id}`}
+              >
+                <Icon className="h-4 w-4" />
+                {category.label}
+              </Button>
+            );
+          })}
+        </div>
+
         {filteredServices.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <Search className="h-16 w-16 text-muted-foreground/50" />
             <h3 className="mt-4 text-lg font-semibold">لم يتم العثور على نتائج</h3>
             <p className="mt-1 text-muted-foreground">
-              جرب البحث بكلمات مختلفة
+              جرب البحث بكلمات مختلفة أو اختر فئة أخرى
             </p>
           </div>
         ) : (

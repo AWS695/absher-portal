@@ -129,48 +129,62 @@ export type IdCardRequestData = z.infer<typeof idCardRequestSchema>;
 export type DrivingLicenseData = z.infer<typeof drivingLicenseSchema>;
 export type RemoveServiceSuspensionData = z.infer<typeof removeServiceSuspensionSchema>;
 
+export const serviceCategories = [
+  { id: "all", label: "جميع الخدمات" },
+  { id: "vehicles", label: "خدمات المركبات" },
+  { id: "identity", label: "خدمات الهوية" },
+  { id: "licenses", label: "خدمات الرخص" },
+] as const;
+
 export const serviceTypes = [
   {
     id: "vehicle_registration",
     title: "تسجيل المركبة",
     description: "تقديم طلب تسجيل مركبة جديدة",
     icon: "Car",
+    category: "vehicles",
   },
   {
     id: "remove_vehicle_hold",
     title: "طلب إزالة حجز مركبة",
     description: "تقديم طلب لإزالة الحجز عن مركبة",
     icon: "CarFront",
+    category: "vehicles",
   },
   {
     id: "vehicle_transfer",
     title: "نقل ملكية مركبة",
     description: "تقديم طلب نقل ملكية مركبة من مالك لآخر",
     icon: "ArrowLeftRight",
+    category: "vehicles",
   },
   {
     id: "pay_violations",
     title: "تسديد مخالفات",
     description: "تسديد المخالفات المرورية",
     icon: "Banknote",
+    category: "vehicles",
   },
   {
     id: "id_card_request",
     title: "طلب استخراج هوية",
     description: "تقديم طلب لاستخراج أو تجديد بطاقة الهوية",
     icon: "IdCard",
+    category: "identity",
   },
   {
     id: "driving_license",
     title: "طلب رخصة قيادة",
     description: "تقديم طلب للحصول على رخصة قيادة جديدة",
     icon: "CreditCard",
+    category: "licenses",
   },
   {
     id: "remove_service_suspension",
     title: "طلب إزالة إيقاف خدمات",
     description: "تقديم طلب لإزالة إيقاف الخدمات",
     icon: "ShieldOff",
+    category: "identity",
   },
 ] as const;
 
