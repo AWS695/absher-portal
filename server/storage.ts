@@ -2,15 +2,18 @@ import {
   users, 
   requests, 
   auditLogs,
+  appointments,
   type User, 
   type InsertUser,
   type Request,
   type InsertRequest,
   type AuditLog,
-  type InsertAuditLog
+  type InsertAuditLog,
+  type Appointment,
+  type InsertAppointment
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, sql, count } from "drizzle-orm";
+import { eq, desc, and, gte, lte, count } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -31,6 +34,12 @@ export interface IStorage {
   
   createAuditLog(log: InsertAuditLog): Promise<AuditLog>;
   getAuditLogs(): Promise<AuditLog[]>;
+  
+  createAppointment(appointment: InsertAppointment): Promise<Appointment>;
+  getAppointmentsByUserId(userId: string): Promise<Appointment[]>;
+  getAppointmentsByDate(date: Date): Promise<Appointment[]>;
+  updateAppointment(id: string, data: Partial<Appointment>): Promise<Appointment | undefined>;
+  cancelAppointment(id: string): Promise<Appointment | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -133,6 +142,54 @@ export class DatabaseStorage implements IStorage {
 
   async getAuditLogs(): Promise<AuditLog[]> {
     return await db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt));
+  }
+
+  async createAppointment(insertAppointment: InsertAppointment): Promise<Appointment> {
+    const [appointment] = await db.insert(appointments).values(insertAppointment).returning();
+    return appointment;
+  }
+
+  async getAppointmentsByUserId(userId: string): Promise<Appointment[]> {
+    return await db
+      .select()
+      .from(appointments)
+      .where(eq(appointments.userId, userId))
+      .orderBy(desc(appointments.date));
+  }
+
+  async getAppointmentsByDate(date: Date): Promise<Appointment[]> {
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+    
+    return await db
+      .select()
+      .from(appointments)
+      .where(
+        and(
+          gte(appointments.date, startOfDay),
+          lte(appointments.date, endOfDay)
+        )
+      );
+  }
+
+  async updateAppointment(id: string, data: Partial<Appointment>): Promise<Appointment | undefined> {
+    const [appointment] = await db
+      .update(appointments)
+      .set(data)
+      .where(eq(appointments.id, id))
+      .returning();
+    return appointment || undefined;
+  }
+
+  async cancelAppointment(id: string): Promise<Appointment | undefined> {
+    const [appointment] = await db
+      .update(appointments)
+      .set({ status: "cancelled" })
+      .where(eq(appointments.id, id))
+      .returning();
+    return appointment || undefined;
   }
 }
 

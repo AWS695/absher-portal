@@ -43,13 +43,43 @@ shared/
 ## Features
 1. **Simple Login**: Users enter Discord username manually, admin assigns roles
 2. **Discord Channel Notifications**: New requests sent to Discord with approve/reject buttons
-3. **Services**:
+3. **Services** (7 types):
+   - تسجيل المركبة (Vehicle Registration)
    - نقل ملكية مركبة (Vehicle Transfer)
    - طلب إزالة حجز (Remove Reservation)
    - طلب رخصة قيادة (Driving License)
-   - شهادة المخالفات (Violation Certificate)
+   - تسديد مخالفات (Pay Violations)
+   - طلب استخراج هوية (ID Card Request)
+   - طلب إزالة إيقاف خدمات (Remove Service Suspension)
 4. **Admin Dashboard**: Manage users, assign roles, review requests, view audit logs
 5. **Dark Mode**: Full dark/light theme support
+
+## Premium Features (2026-01-16)
+1. **Advanced Analytics Dashboard**: Interactive charts using Recharts
+   - Area chart for requests over time (last 7 days)
+   - Pie chart for status distribution (pending/approved/rejected)
+   - Bar chart for service breakdown
+   - Gradient stat cards with approval rate, completion rate, daily stats
+2. **Smart AI Chatbot Assistant**: FAQ-based chatbot with 12 Arabic topics
+   - Quick action buttons
+   - Typing animation
+   - Available for logged-in users only
+3. **Print/Export Functionality**: Request tracker page has print and share buttons
+   - Native share API support with clipboard fallback
+4. **Real-time Notification System**: Bell icon with notification popover
+   - Auto-generates notifications from request status changes
+   - Mark as read, mark all as read, clear all
+   - Persisted in localStorage
+   - Polling every 30 seconds for updates
+5. **Multi-step Forms with Progress Bar**: Vehicle registration uses 3-step wizard
+   - Step navigation with validation
+   - Progress indicator
+   - Data review before submission
+6. **Appointments System**: Calendar-based appointment booking
+   - Book appointments for any service type
+   - Available time slots (9:00-16:00, excluding Fridays)
+   - Cancel appointments
+   - View upcoming and past appointments
 
 ## API Endpoints
 - `POST /api/auth/login` - Login with Discord username
@@ -62,6 +92,10 @@ shared/
 - `POST /api/discord/interactions` - Discord button interactions
 - `GET /api/admin/stats` - Dashboard statistics
 - `GET /api/audit-logs` - Audit trail
+- `GET /api/appointments` - Get user's appointments
+- `GET /api/appointments/available/:date` - Get available time slots for a date
+- `POST /api/appointments` - Create new appointment
+- `PATCH /api/appointments/:id/cancel` - Cancel an appointment
 
 ## Environment Variables (Secrets)
 - `DISCORD_CLIENT_ID` - Discord OAuth client ID

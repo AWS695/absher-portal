@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Bell, Moon, Sun, LogOut, User, Settings, LayoutDashboard, Menu } from "lucide-react";
+import { Moon, Sun, LogOut, User, Settings, LayoutDashboard, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -12,6 +12,7 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/lib/auth";
+import { NotificationBell } from "@/components/notification-bell";
 
 export function Header() {
   const { theme, toggleTheme } = useTheme();
@@ -21,6 +22,7 @@ export function Header() {
   const navItems = [
     { href: "/", label: "الرئيسية", testId: "nav-home" },
     { href: "/services", label: "الخدمات", testId: "nav-services" },
+    { href: "/appointments", label: "المواعيد", testId: "nav-appointments" },
     ...(isAdmin ? [{ href: "/admin", label: "لوحة التحكم", testId: "nav-admin" }] : []),
   ];
 
@@ -71,13 +73,7 @@ export function Header() {
 
           {user && (
             <>
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                data-testid="button-notifications"
-              >
-                <Bell className="h-5 w-5" />
-              </Button>
+              <NotificationBell />
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

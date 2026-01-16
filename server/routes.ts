@@ -335,5 +335,91 @@ export async function registerRoutes(
     }
   });
 
+  // Appointment routes
+  app.get("/api/appointments", requireAuth, async (req, res) => {
+    try {
+      const appointments = await storage.getAppointmentsByUserId(req.user!.id);
+      res.json(appointments);
+    } catch (error) {
+      console.error("Get appointments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/appointments/available/:date", requireAuth, async (req, res) => {
+    try {
+      const date = new Date(req.params.date);
+      const booked = await storage.getAppointmentsByDate(date);
+      const bookedSlots = booked
+        .filter(a => a.status !== "cancelled")
+        .map(a => a.timeSlot);
+      
+      const allSlots = [
+        "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
+        "12:00", "12:30", "14:00", "14:30", "15:00", "15:30", "16:00"
+      ];
+      
+      const availableSlots = allSlots.filter(slot => !bookedSlots.includes(slot));
+      res.json({ availableSlots, bookedSlots });
+    } catch (error) {
+      console.error("Get available slots error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/appointments", requireAuth, async (req, res) => {
+    try {
+      const { serviceType, date, timeSlot, notes } = req.body;
+      
+      if (!serviceType || !date || !timeSlot) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const appointment = await storage.createAppointment({
+        userId: req.user!.id,
+        serviceType,
+        date: new Date(date),
+        timeSlot,
+        status: "scheduled",
+        notes: notes || null,
+      });
+
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "appointment_created",
+        targetId: appointment.id,
+        details: `Appointment booked for ${serviceType} on ${date} at ${timeSlot}`,
+      });
+
+      res.status(201).json(appointment);
+    } catch (error) {
+      console.error("Create appointment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.patch("/api/appointments/:id/cancel", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const appointment = await storage.cancelAppointment(id);
+      
+      if (!appointment) {
+        return res.status(404).json({ error: "Appointment not found" });
+      }
+
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "appointment_cancelled",
+        targetId: id,
+        details: "Appointment cancelled",
+      });
+
+      res.json(appointment);
+    } catch (error) {
+      console.error("Cancel appointment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   return httpServer;
 }

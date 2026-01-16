@@ -12,6 +12,8 @@ import ServicesPage from "@/pages/services";
 import ServiceFormPage from "@/pages/service-form";
 import RequestTrackerPage from "@/pages/request-tracker";
 import AdminDashboard from "@/pages/admin";
+import AppointmentsPage from "@/pages/appointments";
+import { ChatAssistant } from "@/components/chat-assistant";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const { user, isLoading } = useAuth();
@@ -39,9 +41,21 @@ function Router() {
       <Route path="/services" component={() => <ProtectedRoute component={ServicesPage} />} />
       <Route path="/service/:serviceId" component={() => <ProtectedRoute component={ServiceFormPage} />} />
       <Route path="/request/:requestId" component={() => <ProtectedRoute component={RequestTrackerPage} />} />
+      <Route path="/appointments" component={() => <ProtectedRoute component={AppointmentsPage} />} />
       <Route path="/admin" component={() => <ProtectedRoute component={AdminDashboard} />} />
       <Route component={NotFound} />
     </Switch>
+  );
+}
+
+function AppContent() {
+  const { user } = useAuth();
+  
+  return (
+    <>
+      <Router />
+      {user && <ChatAssistant />}
+    </>
   );
 }
 
@@ -52,7 +66,7 @@ function App() {
         <AuthProvider>
           <TooltipProvider>
             <Toaster />
-            <Router />
+            <AppContent />
           </TooltipProvider>
         </AuthProvider>
       </ThemeProvider>

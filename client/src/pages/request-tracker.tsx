@@ -16,18 +16,48 @@ import {
   ClipboardCheck,
   Send,
   Eye,
-  MessageSquare
+  MessageSquare,
+  Printer,
+  Download,
+  Share2
 } from "lucide-react";
 import type { Request } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 export default function RequestTrackerPage() {
   const { requestId } = useParams<{ requestId: string }>();
+  const { toast } = useToast();
 
   const { data: requests, isLoading } = useQuery<Request[]>({
     queryKey: ["/api/requests"],
   });
 
   const request = requests?.find((r) => r.id === requestId);
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "طلب أبشر",
+          text: "تفاصيل الطلب",
+          url,
+        });
+      } catch {
+        // User cancelled
+      }
+    } else {
+      await navigator.clipboard.writeText(url);
+      toast({
+        title: "تم نسخ الرابط",
+        description: "تم نسخ رابط الطلب للحافظة",
+      });
+    }
+  };
 
   const getServiceTitle = (type: string) => {
     const titles: Record<string, string> = {
@@ -180,9 +210,21 @@ export default function RequestTrackerPage() {
                   </CardDescription>
                 </div>
               </div>
-              <Badge variant={statusInfo.variant} className="text-sm px-3 py-1">
-                {statusInfo.label}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant={statusInfo.variant} className="text-sm px-3 py-1">
+                  {statusInfo.label}
+                </Badge>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 mt-4 print:hidden">
+              <Button variant="outline" size="sm" onClick={handlePrint} className="gap-2" data-testid="button-print">
+                <Printer className="h-4 w-4" />
+                طباعة
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleShare} className="gap-2" data-testid="button-share">
+                <Share2 className="h-4 w-4" />
+                مشاركة
+              </Button>
             </div>
           </CardHeader>
 
