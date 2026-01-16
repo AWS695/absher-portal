@@ -1,0 +1,151 @@
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { drivingLicenseSchema, type DrivingLicenseData } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Loader2 } from "lucide-react";
+
+export function DrivingLicenseForm() {
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+
+  const form = useForm<DrivingLicenseData>({
+    resolver: zodResolver(drivingLicenseSchema),
+    defaultValues: {
+      applicantName: "",
+      birthDate: "",
+      licenseType: undefined,
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: async (data: DrivingLicenseData) => {
+      return apiRequest("POST", "/api/requests", {
+        type: "driving_license",
+        data: JSON.stringify(data),
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "تم إرسال الطلب بنجاح",
+        description: "سيتم مراجعة طلبك في أقرب وقت",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/requests"] });
+      setLocation("/");
+    },
+    onError: () => {
+      toast({
+        title: "حدث خطأ",
+        description: "فشل في إرسال الطلب، يرجى المحاولة مرة أخرى",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: DrivingLicenseData) => {
+    mutation.mutate(data);
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <FormField
+          control={form.control}
+          name="applicantName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>اسم المتقدم</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="أدخل اسمك الكامل"
+                  {...field}
+                  data-testid="input-applicant-name"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="birthDate"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>تاريخ الميلاد</FormLabel>
+              <FormControl>
+                <Input
+                  type="date"
+                  {...field}
+                  data-testid="input-birth-date"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="licenseType"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>نوع الرخصة المطلوبة</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-license-type">
+                    <SelectValue placeholder="اختر نوع الرخصة" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="private">رخصة قيادة خاصة</SelectItem>
+                  <SelectItem value="commercial">رخصة قيادة تجارية</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <div className="flex gap-4 pt-4">
+          <Button
+            type="submit"
+            className="flex-1"
+            disabled={mutation.isPending}
+            data-testid="button-submit"
+          >
+            {mutation.isPending && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+            إرسال الطلب
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setLocation("/services")}
+            data-testid="button-cancel"
+          >
+            إلغاء
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
