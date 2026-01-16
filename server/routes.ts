@@ -27,6 +27,16 @@ const loginSchema = z.object({
   username: z.string().min(2).max(32),
 });
 
+const ADMIN_USERNAMES = [
+  "uv.x",
+  "omarbinmayed",
+  "bve6",
+  "qt7_.o",
+  "b_m3",
+  "9ay7",
+  "ar_454",
+];
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -41,12 +51,13 @@ export async function registerRoutes(
       let user = await storage.getUserByUsername(username);
       
       if (!user) {
-        const isFirstUser = (await storage.getAllUsers()).length === 0;
+        const isAdmin = ADMIN_USERNAMES.includes(username.toLowerCase()) || 
+                        ADMIN_USERNAMES.includes(username);
         user = await storage.createUser({
-          discordId: username, // Use username as ID
+          discordId: username,
           username,
           avatar: null,
-          role: isFirstUser ? "admin" : "user",
+          role: isAdmin ? "admin" : "user",
         });
         
         await storage.createAuditLog({
