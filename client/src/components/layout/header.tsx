@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Bell, Moon, Sun, LogOut, User, Settings, LayoutDashboard } from "lucide-react";
+import { Bell, Moon, Sun, LogOut, User, Settings, LayoutDashboard, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/lib/auth";
 
@@ -17,53 +18,44 @@ export function Header() {
   const { user, logout, isAdmin } = useAuth();
   const [location] = useLocation();
 
+  const navItems = [
+    { href: "/", label: "الرئيسية", testId: "nav-home" },
+    { href: "/services", label: "الخدمات", testId: "nav-services" },
+    ...(isAdmin ? [{ href: "/admin", label: "لوحة التحكم", testId: "nav-admin" }] : []),
+  ];
+
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto flex h-16 items-center justify-between gap-4 px-4">
-        <div className="flex flex-row-reverse items-center gap-6 md:flex-row">
+        <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-              <span className="text-lg font-bold text-primary-foreground">أ</span>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary">
+              <span className="text-xl font-bold text-primary-foreground">أ</span>
             </div>
-            <span className="text-xl font-bold" data-testid="logo-text">أبشر</span>
+            <div className="hidden sm:block">
+              <span className="text-xl font-bold" data-testid="logo-text">أبشر</span>
+              <p className="text-xs text-muted-foreground">وزارة الداخلية</p>
+            </div>
           </Link>
           
           {user && (
             <nav className="hidden md:flex items-center gap-1">
-              <Link href="/">
-                <Button 
-                  variant={location === "/" ? "secondary" : "ghost"} 
-                  size="sm"
-                  data-testid="nav-home"
-                >
-                  الرئيسية
-                </Button>
-              </Link>
-              <Link href="/services">
-                <Button 
-                  variant={location === "/services" ? "secondary" : "ghost"} 
-                  size="sm"
-                  data-testid="nav-services"
-                >
-                  الخدمات
-                </Button>
-              </Link>
-              {isAdmin && (
-                <Link href="/admin">
+              {navItems.map((item) => (
+                <Link key={item.href} href={item.href}>
                   <Button 
-                    variant={location === "/admin" ? "secondary" : "ghost"} 
+                    variant={location === item.href ? "secondary" : "ghost"}
                     size="sm"
-                    data-testid="nav-admin"
+                    data-testid={item.testId}
                   >
-                    لوحة التحكم
+                    {item.label}
                   </Button>
                 </Link>
-              )}
+              ))}
             </nav>
           )}
         </div>
 
-        <div className="flex flex-row-reverse items-center gap-2 md:flex-row">
+        <div className="flex items-center gap-2">
           <Button
             variant="ghost"
             size="icon"
@@ -79,16 +71,20 @@ export function Header() {
 
           {user && (
             <>
-              <Button variant="ghost" size="icon" data-testid="button-notifications">
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                data-testid="button-notifications"
+              >
                 <Bell className="h-5 w-5" />
               </Button>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-9 w-9 rounded-full" data-testid="button-user-menu">
-                    <Avatar className="h-9 w-9">
+                  <Button variant="ghost" size="icon" data-testid="button-user-menu">
+                    <Avatar className="h-8 w-8">
                       <AvatarImage src={user.avatar || undefined} alt={user.username} />
-                      <AvatarFallback>{user.username.slice(0, 2).toUpperCase()}</AvatarFallback>
+                      <AvatarFallback className="bg-primary text-primary-foreground">{user.username.slice(0, 2).toUpperCase()}</AvatarFallback>
                     </Avatar>
                   </Button>
                 </DropdownMenuTrigger>
@@ -96,7 +92,7 @@ export function Header() {
                   <div className="flex items-center gap-2 p-2">
                     <Avatar className="h-8 w-8">
                       <AvatarImage src={user.avatar || undefined} alt={user.username} />
-                      <AvatarFallback>{user.username.slice(0, 2).toUpperCase()}</AvatarFallback>
+                      <AvatarFallback className="bg-primary text-primary-foreground">{user.username.slice(0, 2).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div className="flex flex-col">
                       <span className="text-sm font-medium">{user.username}</span>
@@ -129,6 +125,28 @@ export function Header() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+
+              <Sheet>
+                <SheetTrigger asChild className="md:hidden">
+                  <Button variant="ghost" size="icon">
+                    <Menu className="h-5 w-5" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-64">
+                  <nav className="flex flex-col gap-2 mt-8">
+                    {navItems.map((item) => (
+                      <Link key={item.href} href={item.href}>
+                        <Button 
+                          variant={location === item.href ? "secondary" : "ghost"}
+                          className="w-full justify-start"
+                        >
+                          {item.label}
+                        </Button>
+                      </Link>
+                    ))}
+                  </nav>
+                </SheetContent>
+              </Sheet>
             </>
           )}
         </div>
