@@ -91,16 +91,22 @@ npm run db:push      # Push schema to database
 - **Zod validation**: All API endpoints validate request bodies using Zod schemas
 - **Audit logging**: All user actions are logged with timestamps
 
+## Security Note
+This application uses a simple username-based login designed for internal/trusted environments. 
+For public deployment, consider implementing:
+- Discord OAuth2 for verified identity
+- Password authentication
+- IP-based access control
+
 ## Discord Setup
 1. Create a Discord application at https://discord.com/developers/applications
-2. Add OAuth2 redirect URI: `https://YOUR-DOMAIN/api/auth/discord/callback`
-3. Create a bot and copy the token
-4. Add the bot to your server with Send Messages and Embed Links permissions
-5. Set Interactions Endpoint URL: `https://YOUR-DOMAIN/api/discord/interactions`
-6. Copy PUBLIC KEY from General Information
+2. Create a bot and copy the token
+3. Add the bot to your server with Send Messages and Embed Links permissions
+4. Set Interactions Endpoint URL: `https://YOUR-DOMAIN/api/discord/interactions`
+5. Copy PUBLIC KEY from General Information
 
 ## Recent Updates
-- 2026-01-16: Implemented Discord OAuth with session-based auth
+- 2026-01-16: Changed to simple username login (no OAuth required)
 - 2026-01-16: Added Discord channel notifications with approve/reject buttons
 - 2026-01-16: Added Discord signature verification for interactions
 - 2026-01-16: Removed stats cards from homepage (kept in admin dashboard)
