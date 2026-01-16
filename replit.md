@@ -1,12 +1,13 @@
 # أبشر - منصة الخدمات الحكومية الإلكترونية
 
 ## Overview
-An Arabic government services portal (Absher) that provides electronic services for vehicle registration, license applications, and violation certificates. Features RTL Arabic interface, Discord OAuth authentication, role-based access control, and an admin dashboard.
+An Arabic government services portal (Absher) that provides electronic services for vehicle registration, license applications, and violation certificates. Features RTL Arabic interface, Discord OAuth authentication, role-based access control, Discord channel notifications, and an admin dashboard.
 
 ## Tech Stack
 - **Frontend**: React, TypeScript, Vite, TailwindCSS, shadcn/ui
-- **Backend**: Express.js, Node.js
+- **Backend**: Express.js, Node.js, express-session with PostgreSQL session store
 - **Database**: PostgreSQL with Drizzle ORM
+- **Authentication**: Discord OAuth2 with server-side sessions
 - **Styling**: RTL Arabic support with Cairo font
 
 ## Project Structure
@@ -18,7 +19,7 @@ client/src/
 │   ├── theme-provider   # Dark/light mode
 │   └── ui/              # shadcn components + ServiceCard
 ├── lib/
-│   ├── auth.tsx         # Authentication context
+│   ├── auth.tsx         # Authentication context (session-based)
 │   └── queryClient.ts   # TanStack Query setup
 └── pages/
     ├── home.tsx         # Homepage with service cards
@@ -29,7 +30,10 @@ client/src/
 
 server/
 ├── db.ts              # PostgreSQL connection
+├── discord.ts         # Discord bot notifications
+├── index.ts           # Express app with session middleware
 ├── routes.ts          # API endpoints
+├── middleware/auth.ts # Session-based authentication
 └── storage.ts         # Database operations
 
 shared/
@@ -37,23 +41,36 @@ shared/
 ```
 
 ## Features
-1. **User Authentication**: Discord OAuth with role-based access (admin, reviewer, user)
-2. **Services**:
+1. **Discord OAuth Authentication**: Real Discord login with server-side sessions
+2. **Discord Channel Notifications**: New requests sent to Discord with approve/reject buttons
+3. **Services**:
    - نقل ملكية مركبة (Vehicle Transfer)
    - طلب إزالة حجز (Remove Reservation)
    - طلب رخصة قيادة (Driving License)
    - شهادة المخالفات (Violation Certificate)
-3. **Admin Dashboard**: Manage users, review requests, view audit logs
-4. **Dark Mode**: Full dark/light theme support
+4. **Admin Dashboard**: Manage users, assign roles, review requests, view audit logs
+5. **Dark Mode**: Full dark/light theme support
 
 ## API Endpoints
-- `POST /api/auth/login` - User login/registration
-- `GET /api/users` - Get all users
-- `PATCH /api/users/:id/role` - Update user role
+- `GET /api/auth/discord` - Initiate Discord OAuth
+- `GET /api/auth/discord/callback` - OAuth callback
+- `GET /api/auth/me` - Get current user from session
+- `POST /api/auth/logout` - Logout (destroy session)
+- `GET /api/users` - Get all users (admin only)
+- `PATCH /api/users/:id/role` - Update user role (admin only)
 - `GET/POST /api/requests` - Request CRUD
-- `PATCH /api/requests/:id` - Update request status
+- `PATCH /api/requests/:id` - Update request status (reviewer/admin)
+- `POST /api/discord/interactions` - Discord button interactions
 - `GET /api/admin/stats` - Dashboard statistics
 - `GET /api/audit-logs` - Audit trail
+
+## Environment Variables (Secrets)
+- `DISCORD_CLIENT_ID` - Discord OAuth client ID
+- `DISCORD_CLIENT_SECRET` - Discord OAuth client secret
+- `DISCORD_BOT_TOKEN` - Discord bot token for notifications
+- `DISCORD_CHANNEL_ID` - Channel ID for request notifications
+- `DISCORD_PUBLIC_KEY` - Public key for interaction verification
+- `SESSION_SECRET` - Session encryption key
 
 ## Running the Project
 ```bash
@@ -67,10 +84,25 @@ npm run db:push      # Push schema to database
 - **User**: Can submit service requests only
 
 ## Security Features
-- **Server-side userId derivation**: Request submissions derive userId from authenticated user (req.user.id), preventing impersonation
-- **Role-based authorization middleware**: Admin/reviewer routes protected with requireAdmin/requireReviewer middleware
+- **Session-based authentication**: Server-side sessions stored in PostgreSQL (connect-pg-simple)
+- **httpOnly cookies**: Session cookies are httpOnly with sameSite=lax for CSRF protection
+- **Discord signature verification**: Interaction endpoint verifies Discord signatures using ed25519
+- **Server-side userId derivation**: Request submissions derive userId from session, preventing impersonation
+- **Role-based authorization middleware**: Admin/reviewer routes protected with requireAdmin/requireReviewer
 - **Zod validation**: All API endpoints validate request bodies using Zod schemas
 - **Audit logging**: All user actions are logged with timestamps
 
+## Discord Setup
+1. Create a Discord application at https://discord.com/developers/applications
+2. Add OAuth2 redirect URI: `https://YOUR-DOMAIN/api/auth/discord/callback`
+3. Create a bot and copy the token
+4. Add the bot to your server with Send Messages and Embed Links permissions
+5. Set Interactions Endpoint URL: `https://YOUR-DOMAIN/api/discord/interactions`
+6. Copy PUBLIC KEY from General Information
+
 ## Recent Updates
-- 2026-01-16: Security hardening - userId now derived server-side instead of trusting client data
+- 2026-01-16: Implemented Discord OAuth with session-based auth
+- 2026-01-16: Added Discord channel notifications with approve/reject buttons
+- 2026-01-16: Added Discord signature verification for interactions
+- 2026-01-16: Removed stats cards from homepage (kept in admin dashboard)
+- 2026-01-16: Security hardening - sessions with httpOnly/sameSite cookies

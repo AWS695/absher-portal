@@ -135,39 +135,6 @@ export async function registerRoutes(
     });
   });
 
-  app.post("/api/auth/login", async (req, res) => {
-    try {
-      const { discordId, username, avatar } = req.body;
-      
-      if (!discordId || !username) {
-        return res.status(400).json({ error: "Missing required fields" });
-      }
-
-      let user = await storage.getUserByDiscordId(discordId);
-      
-      if (!user) {
-        const isFirstUser = (await storage.getAllUsers()).length === 0;
-        user = await storage.createUser({
-          discordId,
-          username,
-          avatar: avatar || null,
-          role: isFirstUser || discordId === "admin_demo" ? "admin" : "user",
-        });
-        
-        await storage.createAuditLog({
-          userId: user.id,
-          action: "user_created",
-          details: `New user registered: ${username}`,
-        });
-      }
-
-      res.json({ user });
-    } catch (error) {
-      console.error("Login error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
   app.post("/api/discord/interactions", async (req, res) => {
     try {
       const signature = req.headers["x-signature-ed25519"] as string;
