@@ -50,6 +50,7 @@ export async function registerRoutes(
     }
     
     const redirectUri = getRedirectUri(req);
+    console.log("OAuth redirect URI:", redirectUri);
     const params = new URLSearchParams({
       client_id: DISCORD_CLIENT_ID,
       redirect_uri: redirectUri,
@@ -57,7 +58,9 @@ export async function registerRoutes(
       scope: "identify",
     });
     
-    res.redirect(`https://discord.com/api/oauth2/authorize?${params}`);
+    const authUrl = `https://discord.com/api/oauth2/authorize?${params}`;
+    console.log("Full auth URL:", authUrl);
+    res.redirect(authUrl);
   });
 
   app.get("/api/auth/discord/callback", async (req, res) => {
