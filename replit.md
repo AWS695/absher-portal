@@ -65,3 +65,12 @@ npm run db:push      # Push schema to database
 - **Admin**: Full access to dashboard, can manage users and approve/reject requests
 - **Reviewer**: Can review and update request statuses
 - **User**: Can submit service requests only
+
+## Security Features
+- **Server-side userId derivation**: Request submissions derive userId from authenticated user (req.user.id), preventing impersonation
+- **Role-based authorization middleware**: Admin/reviewer routes protected with requireAdmin/requireReviewer middleware
+- **Zod validation**: All API endpoints validate request bodies using Zod schemas
+- **Audit logging**: All user actions are logged with timestamps
+
+## Recent Updates
+- 2026-01-16: Security hardening - userId now derived server-side instead of trusting client data
