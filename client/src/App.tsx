@@ -10,6 +10,7 @@ import HomePage from "@/pages/home";
 import LoginPage from "@/pages/login";
 import ServicesPage from "@/pages/services";
 import ServiceFormPage from "@/pages/service-form";
+import RequestTrackerPage from "@/pages/request-tracker";
 import AdminDashboard from "@/pages/admin";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -37,6 +38,7 @@ function Router() {
       <Route path="/login" component={LoginPage} />
       <Route path="/services" component={() => <ProtectedRoute component={ServicesPage} />} />
       <Route path="/service/:serviceId" component={() => <ProtectedRoute component={ServiceFormPage} />} />
+      <Route path="/request/:requestId" component={() => <ProtectedRoute component={RequestTrackerPage} />} />
       <Route path="/admin" component={() => <ProtectedRoute component={AdminDashboard} />} />
       <Route component={NotFound} />
     </Switch>

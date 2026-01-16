@@ -8,7 +8,15 @@ import { sendRequestNotification, handleInteraction } from "./discord";
 import nacl from "tweetnacl";
 
 const createRequestSchema = z.object({
-  type: z.enum(["vehicle_transfer", "remove_reservation", "driving_license", "violation_certificate"]),
+  type: z.enum([
+    "vehicle_registration",
+    "remove_vehicle_hold",
+    "vehicle_transfer",
+    "pay_violations",
+    "id_card_request",
+    "driving_license",
+    "remove_service_suspension",
+  ]),
   data: z.string().min(1),
   status: z.enum(["pending", "approved", "rejected"]).optional().default("pending"),
 });
@@ -177,10 +185,26 @@ export async function registerRoutes(
 
   app.get("/api/requests", requireAuth, async (req, res) => {
     try {
-      const requests = await storage.getAllRequests();
-      res.json(requests);
+      const user = req.user!;
+      if (user.role === "admin" || user.role === "reviewer") {
+        const requests = await storage.getAllRequests();
+        res.json(requests);
+      } else {
+        const requests = await storage.getRequestsByUserId(user.id);
+        res.json(requests);
+      }
     } catch (error) {
       console.error("Get requests error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/requests/me", requireAuth, async (req, res) => {
+    try {
+      const requests = await storage.getRequestsByUserId(req.user!.id);
+      res.json(requests);
+    } catch (error) {
+      console.error("Get user requests error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -202,6 +226,11 @@ export async function registerRoutes(
       
       if (!request) {
         return res.status(404).json({ error: "Request not found" });
+      }
+
+      const user = req.user!;
+      if (request.userId !== user.id && user.role !== "admin" && user.role !== "reviewer") {
+        return res.status(403).json({ error: "Access denied" });
       }
 
       res.json(request);
@@ -236,7 +265,7 @@ export async function registerRoutes(
         type: request.type,
         userId: request.userId,
         data: request.data,
-        createdAt: request.createdAt,
+        createdAt: request.createdAt || new Date(),
       }, req.user!.username).catch((err: Error) => {
         console.error("Failed to send Discord notification:", err);
       });
