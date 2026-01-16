@@ -1,11 +1,12 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, ReactNode } from "react";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import type { User } from "@shared/schema";
+import { apiRequest } from "./queryClient";
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  loginWithDiscord: () => void;
+  login: (username: string) => Promise<void>;
   logout: () => Promise<void>;
   isAdmin: boolean;
   isReviewer: boolean;
@@ -24,8 +25,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const user = data?.user || null;
 
-  const loginWithDiscord = () => {
-    window.location.href = "/api/auth/discord";
+  const login = async (username: string) => {
+    await apiRequest("POST", "/api/auth/login", { username });
+    await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
   };
 
   const logout = async () => {
@@ -42,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isReviewer = user?.role === "reviewer" || user?.role === "admin";
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, loginWithDiscord, logout, isAdmin, isReviewer }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, isAdmin, isReviewer }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,13 +1,41 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/components/theme-provider";
 import { Moon, Sun, Loader2 } from "lucide-react";
 import { SiDiscord } from "react-icons/si";
+import { useState } from "react";
+import { useLocation } from "wouter";
+import { useToast } from "@/hooks/use-toast";
 
 export default function LoginPage() {
-  const { loginWithDiscord } = useAuth();
+  const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [username, setUsername] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!username.trim()) return;
+
+    setIsLoading(true);
+    try {
+      await login(username.trim());
+      setLocation("/");
+    } catch (error) {
+      toast({
+        title: "خطأ في تسجيل الدخول",
+        description: "الرجاء المحاولة مرة أخرى",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/5 via-background to-primary/10 p-4">
@@ -36,22 +64,41 @@ export default function LoginPage() {
             منصة الخدمات الحكومية الإلكترونية
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <Button
-            className="w-full gap-2 bg-[#5865F2] hover:bg-[#4752C4]"
-            onClick={loginWithDiscord}
-            data-testid="button-discord-login"
-          >
-            <SiDiscord className="h-5 w-5" />
-            تسجيل الدخول عبر Discord
-          </Button>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="username">اسم المستخدم (Discord)</Label>
+              <div className="relative">
+                <SiDiscord className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="username"
+                  type="text"
+                  placeholder="أدخل اسم مستخدم Discord الخاص بك"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="pr-10"
+                  dir="ltr"
+                  data-testid="input-username"
+                  disabled={isLoading}
+                />
+              </div>
+            </div>
 
-          <p className="text-center text-sm text-muted-foreground">
-            يجب تسجيل الدخول بحساب Discord للوصول إلى الخدمات
-          </p>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isLoading || !username.trim()}
+              data-testid="button-login"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin ml-2" />
+              ) : null}
+              تسجيل الدخول
+            </Button>
+          </form>
 
-          <p className="text-center text-xs text-muted-foreground">
-            بتسجيل الدخول، أنت توافق على شروط الاستخدام وسياسة الخصوصية
+          <p className="text-center text-xs text-muted-foreground mt-4">
+            أول مستخدم يسجل سيحصل على صلاحيات المدير تلقائياً
           </p>
         </CardContent>
       </Card>

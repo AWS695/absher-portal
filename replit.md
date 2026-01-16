@@ -41,7 +41,7 @@ shared/
 ```
 
 ## Features
-1. **Discord OAuth Authentication**: Real Discord login with server-side sessions
+1. **Simple Login**: Users enter Discord username manually, admin assigns roles
 2. **Discord Channel Notifications**: New requests sent to Discord with approve/reject buttons
 3. **Services**:
    - نقل ملكية مركبة (Vehicle Transfer)
@@ -52,8 +52,7 @@ shared/
 5. **Dark Mode**: Full dark/light theme support
 
 ## API Endpoints
-- `GET /api/auth/discord` - Initiate Discord OAuth
-- `GET /api/auth/discord/callback` - OAuth callback
+- `POST /api/auth/login` - Login with Discord username
 - `GET /api/auth/me` - Get current user from session
 - `POST /api/auth/logout` - Logout (destroy session)
 - `GET /api/users` - Get all users (admin only)
