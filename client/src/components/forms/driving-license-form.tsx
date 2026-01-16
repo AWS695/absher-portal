@@ -31,7 +31,9 @@ export function DrivingLicenseForm() {
   const form = useForm<DrivingLicenseData>({
     resolver: zodResolver(drivingLicenseSchema),
     defaultValues: {
+      discordUsername: "",
       applicantName: "",
+      nationalId: "",
       birthDate: "",
       licenseType: undefined,
     },
@@ -70,6 +72,25 @@ export function DrivingLicenseForm() {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <FormField
           control={form.control}
+          name="discordUsername"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>يوزر الديسكورد</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="أدخل يوزر الديسكورد"
+                  {...field}
+                  dir="ltr"
+                  data-testid="input-discord-username"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
           name="applicantName"
           render={({ field }) => (
             <FormItem>
@@ -79,6 +100,24 @@ export function DrivingLicenseForm() {
                   placeholder="أدخل اسمك الكامل"
                   {...field}
                   data-testid="input-applicant-name"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="nationalId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>رقم الهوية</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="أدخل رقم الهوية الوطنية"
+                  {...field}
+                  data-testid="input-national-id"
                 />
               </FormControl>
               <FormMessage />
@@ -109,7 +148,7 @@ export function DrivingLicenseForm() {
           name="licenseType"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>نوع الرخصة المطلوبة</FormLabel>
+              <FormLabel>نوع الرخصة</FormLabel>
               <Select onValueChange={field.onChange} defaultValue={field.value}>
                 <FormControl>
                   <SelectTrigger data-testid="select-license-type">
@@ -117,8 +156,8 @@ export function DrivingLicenseForm() {
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value="private">رخصة قيادة خاصة</SelectItem>
-                  <SelectItem value="commercial">رخصة قيادة تجارية</SelectItem>
+                  <SelectItem value="private">خاصة</SelectItem>
+                  <SelectItem value="commercial">تجارية</SelectItem>
                 </SelectContent>
               </Select>
               <FormMessage />

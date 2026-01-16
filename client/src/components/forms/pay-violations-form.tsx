@@ -2,10 +2,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { removeReservationSchema, type RemoveReservationData } from "@shared/schema";
+import { payViolationsSchema, violationTypes, type PayViolationsData } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Form,
   FormControl,
@@ -14,27 +13,36 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 
-export function RemoveReservationForm() {
+export function PayViolationsForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
-  const form = useForm<RemoveReservationData>({
-    resolver: zodResolver(removeReservationSchema),
+  const form = useForm<PayViolationsData>({
+    resolver: zodResolver(payViolationsSchema),
     defaultValues: {
-      reservationNumber: "",
-      requestNumber: "",
-      reason: "",
+      discordUsername: "",
+      nationalId: "",
+      violationNumber: "",
+      violationType: "",
+      amount: "",
     },
   });
 
   const mutation = useMutation({
-    mutationFn: async (data: RemoveReservationData) => {
+    mutationFn: async (data: PayViolationsData) => {
       return apiRequest("POST", "/api/requests", {
-        type: "remove_reservation",
+        type: "pay_violations",
         data: JSON.stringify(data),
       });
     },
@@ -55,7 +63,7 @@ export function RemoveReservationForm() {
     },
   });
 
-  const onSubmit = (data: RemoveReservationData) => {
+  const onSubmit = (data: PayViolationsData) => {
     mutation.mutate(data);
   };
 
@@ -64,15 +72,16 @@ export function RemoveReservationForm() {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <FormField
           control={form.control}
-          name="reservationNumber"
+          name="discordUsername"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>رقم الحجز</FormLabel>
+              <FormLabel>يوزر الديسكورد</FormLabel>
               <FormControl>
                 <Input
-                  placeholder="أدخل رقم الحجز"
+                  placeholder="أدخل يوزر الديسكورد"
                   {...field}
-                  data-testid="input-reservation-number"
+                  dir="ltr"
+                  data-testid="input-discord-username"
                 />
               </FormControl>
               <FormMessage />
@@ -82,15 +91,15 @@ export function RemoveReservationForm() {
 
         <FormField
           control={form.control}
-          name="requestNumber"
+          name="nationalId"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>رقم الطلب</FormLabel>
+              <FormLabel>رقم الهوية</FormLabel>
               <FormControl>
                 <Input
-                  placeholder="أدخل رقم الطلب"
+                  placeholder="أدخل رقم الهوية الوطنية"
                   {...field}
-                  data-testid="input-request-number"
+                  data-testid="input-national-id"
                 />
               </FormControl>
               <FormMessage />
@@ -100,16 +109,58 @@ export function RemoveReservationForm() {
 
         <FormField
           control={form.control}
-          name="reason"
+          name="violationNumber"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>سبب إزالة الحجز</FormLabel>
+              <FormLabel>رقم المخالفة</FormLabel>
               <FormControl>
-                <Textarea
-                  placeholder="اشرح سبب طلب إزالة الحجز بالتفصيل"
-                  rows={4}
+                <Input
+                  placeholder="أدخل رقم المخالفة"
                   {...field}
-                  data-testid="input-reason"
+                  data-testid="input-violation-number"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="violationType"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>نوع المخالفة</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-violation-type">
+                    <SelectValue placeholder="اختر نوع المخالفة" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {violationTypes.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="amount"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>مبلغ المخالفة (ريال)</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="أدخل مبلغ المخالفة"
+                  {...field}
+                  data-testid="input-amount"
                 />
               </FormControl>
               <FormMessage />

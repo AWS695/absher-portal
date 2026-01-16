@@ -1,32 +1,40 @@
-import { useParams, useLocation } from "wouter";
+import { useParams } from "wouter";
 import { MainLayout } from "@/components/layout/main-layout";
+import { VehicleRegistrationForm } from "@/components/forms/vehicle-registration-form";
+import { RemoveVehicleHoldForm } from "@/components/forms/remove-vehicle-hold-form";
 import { VehicleTransferForm } from "@/components/forms/vehicle-transfer-form";
-import { RemoveReservationForm } from "@/components/forms/remove-reservation-form";
+import { PayViolationsForm } from "@/components/forms/pay-violations-form";
+import { IdCardRequestForm } from "@/components/forms/id-card-request-form";
 import { DrivingLicenseForm } from "@/components/forms/driving-license-form";
-import { ViolationCertificateForm } from "@/components/forms/violation-certificate-form";
+import { RemoveServiceSuspensionForm } from "@/components/forms/remove-service-suspension-form";
 import { serviceTypes } from "@shared/schema";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Car, FileX, CreditCard, FileWarning, LucideIcon } from "lucide-react";
+import { ArrowRight, Car, CarFront, ArrowLeftRight, Banknote, IdCard, CreditCard, ShieldOff, LucideIcon } from "lucide-react";
 import { Link } from "wouter";
 
 const iconMap: Record<string, LucideIcon> = {
   Car,
-  FileX,
+  CarFront,
+  ArrowLeftRight,
+  Banknote,
+  IdCard,
   CreditCard,
-  FileWarning,
+  ShieldOff,
 };
 
 const formComponents: Record<string, React.ComponentType> = {
+  vehicle_registration: VehicleRegistrationForm,
+  remove_vehicle_hold: RemoveVehicleHoldForm,
   vehicle_transfer: VehicleTransferForm,
-  remove_reservation: RemoveReservationForm,
+  pay_violations: PayViolationsForm,
+  id_card_request: IdCardRequestForm,
   driving_license: DrivingLicenseForm,
-  violation_certificate: ViolationCertificateForm,
+  remove_service_suspension: RemoveServiceSuspensionForm,
 };
 
 export default function ServiceFormPage() {
   const { serviceId } = useParams<{ serviceId: string }>();
-  const [, setLocation] = useLocation();
 
   const service = serviceTypes.find((s) => s.id === serviceId);
   const FormComponent = serviceId ? formComponents[serviceId] : null;

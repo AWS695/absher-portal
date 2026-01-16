@@ -1,13 +1,16 @@
 import { Link } from "wouter";
-import { Car, FileX, CreditCard, FileWarning, LucideIcon } from "lucide-react";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Car, CarFront, ArrowLeftRight, Banknote, IdCard, CreditCard, ShieldOff, LucideIcon } from "lucide-react";
+import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 const iconMap: Record<string, LucideIcon> = {
   Car,
-  FileX,
+  CarFront,
+  ArrowLeftRight,
+  Banknote,
+  IdCard,
   CreditCard,
-  FileWarning,
+  ShieldOff,
 };
 
 interface ServiceCardProps {

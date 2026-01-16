@@ -27,9 +27,11 @@ export function VehicleTransferForm() {
   const form = useForm<VehicleTransferData>({
     resolver: zodResolver(vehicleTransferSchema),
     defaultValues: {
+      discordUsername: "",
       nationalId: "",
       vehicleNumber: "",
       newOwnerName: "",
+      newOwnerNationalId: "",
       documents: [],
     },
   });
@@ -65,6 +67,25 @@ export function VehicleTransferForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <FormField
+          control={form.control}
+          name="discordUsername"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>يوزر الديسكورد</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="أدخل يوزر الديسكورد"
+                  {...field}
+                  dir="ltr"
+                  data-testid="input-discord-username"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
         <FormField
           control={form.control}
           name="nationalId"
@@ -112,6 +133,24 @@ export function VehicleTransferForm() {
                   placeholder="أدخل اسم المالك الجديد بالكامل"
                   {...field}
                   data-testid="input-new-owner"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="newOwnerNationalId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>رقم هوية المالك الجديد</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="أدخل رقم هوية المالك الجديد"
+                  {...field}
+                  data-testid="input-new-owner-id"
                 />
               </FormControl>
               <FormMessage />

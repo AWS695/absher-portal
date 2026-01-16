@@ -6,10 +6,13 @@ import { z } from "zod";
 export const userRoleEnum = pgEnum("user_role", ["admin", "reviewer", "user"]);
 export const requestStatusEnum = pgEnum("request_status", ["pending", "approved", "rejected"]);
 export const requestTypeEnum = pgEnum("request_type", [
+  "vehicle_registration",
+  "remove_vehicle_hold",
   "vehicle_transfer",
-  "remove_reservation",
+  "pay_violations",
+  "id_card_request",
   "driving_license",
-  "violation_certificate"
+  "remove_service_suspension"
 ]);
 export const licenseTypeEnum = pgEnum("license_type", ["private", "commercial"]);
 
@@ -53,50 +56,109 @@ export type Request = typeof requests.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
 
+const discordUsernameField = z.string().min(2, "يوزر الديسكورد مطلوب").max(32, "يوزر الديسكورد طويل جداً");
+
+export const vehicleRegistrationSchema = z.object({
+  discordUsername: discordUsernameField,
+  nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
+  vehicleType: z.string().min(1, "نوع المركبة مطلوب"),
+  vehicleModel: z.string().min(1, "موديل المركبة مطلوب"),
+  vehicleYear: z.string().min(4, "سنة الصنع مطلوبة"),
+  chassisNumber: z.string().min(1, "رقم الهيكل مطلوب"),
+});
+
+export const removeVehicleHoldSchema = z.object({
+  discordUsername: discordUsernameField,
+  nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
+  vehicleNumber: z.string().min(1, "رقم المركبة مطلوب"),
+  holdReason: z.string().min(1, "سبب الحجز مطلوب"),
+  requestReason: z.string().min(10, "يرجى توضيح سبب طلب إزالة الحجز"),
+});
+
 export const vehicleTransferSchema = z.object({
+  discordUsername: discordUsernameField,
   nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
   vehicleNumber: z.string().min(1, "رقم المركبة مطلوب"),
   newOwnerName: z.string().min(2, "اسم المالك الجديد مطلوب"),
+  newOwnerNationalId: z.string().min(10, "رقم هوية المالك الجديد مطلوب"),
   documents: z.array(z.string()).optional(),
 });
 
-export const removeReservationSchema = z.object({
-  reservationNumber: z.string().min(1, "رقم الحجز مطلوب"),
-  requestNumber: z.string().min(1, "رقم الطلب مطلوب"),
-  reason: z.string().min(10, "يرجى توضيح سبب إزالة الحجز"),
+export const payViolationsSchema = z.object({
+  discordUsername: discordUsernameField,
+  nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
+  violationNumber: z.string().min(1, "رقم المخالفة مطلوب"),
+  violationType: z.string().min(1, "نوع المخالفة مطلوب"),
+  amount: z.string().min(1, "مبلغ المخالفة مطلوب"),
+});
+
+export const idCardRequestSchema = z.object({
+  discordUsername: discordUsernameField,
+  fullName: z.string().min(2, "الاسم الكامل مطلوب"),
+  birthDate: z.string().min(1, "تاريخ الميلاد مطلوب"),
+  birthPlace: z.string().min(1, "مكان الميلاد مطلوب"),
+  currentIdNumber: z.string().optional(),
+  requestType: z.enum(["new", "renewal", "replacement"], {
+    required_error: "نوع الطلب مطلوب",
+  }),
 });
 
 export const drivingLicenseSchema = z.object({
+  discordUsername: discordUsernameField,
   applicantName: z.string().min(2, "اسم المتقدم مطلوب"),
+  nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
   birthDate: z.string().min(1, "تاريخ الميلاد مطلوب"),
   licenseType: z.enum(["private", "commercial"], {
     required_error: "نوع الرخصة مطلوب",
   }),
 });
 
-export const violationCertificateSchema = z.object({
-  violationNumber: z.string().min(1, "رقم المخالفة مطلوب"),
-  violationDate: z.string().min(1, "تاريخ المخالفة مطلوب"),
-  violationType: z.string().min(1, "نوع المخالفة مطلوب"),
+export const removeServiceSuspensionSchema = z.object({
+  discordUsername: discordUsernameField,
+  nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
+  suspensionType: z.string().min(1, "نوع الإيقاف مطلوب"),
+  suspensionReason: z.string().min(1, "سبب الإيقاف مطلوب"),
+  requestReason: z.string().min(10, "يرجى توضيح سبب طلب إزالة الإيقاف"),
 });
 
+export type VehicleRegistrationData = z.infer<typeof vehicleRegistrationSchema>;
+export type RemoveVehicleHoldData = z.infer<typeof removeVehicleHoldSchema>;
 export type VehicleTransferData = z.infer<typeof vehicleTransferSchema>;
-export type RemoveReservationData = z.infer<typeof removeReservationSchema>;
+export type PayViolationsData = z.infer<typeof payViolationsSchema>;
+export type IdCardRequestData = z.infer<typeof idCardRequestSchema>;
 export type DrivingLicenseData = z.infer<typeof drivingLicenseSchema>;
-export type ViolationCertificateData = z.infer<typeof violationCertificateSchema>;
+export type RemoveServiceSuspensionData = z.infer<typeof removeServiceSuspensionSchema>;
 
 export const serviceTypes = [
+  {
+    id: "vehicle_registration",
+    title: "تسجيل المركبة",
+    description: "تقديم طلب تسجيل مركبة جديدة",
+    icon: "Car",
+  },
+  {
+    id: "remove_vehicle_hold",
+    title: "طلب إزالة حجز مركبة",
+    description: "تقديم طلب لإزالة الحجز عن مركبة",
+    icon: "CarFront",
+  },
   {
     id: "vehicle_transfer",
     title: "نقل ملكية مركبة",
     description: "تقديم طلب نقل ملكية مركبة من مالك لآخر",
-    icon: "Car",
+    icon: "ArrowLeftRight",
   },
   {
-    id: "remove_reservation",
-    title: "طلب إزالة حجز",
-    description: "تقديم طلب لإزالة الحجز عن مركبة",
-    icon: "FileX",
+    id: "pay_violations",
+    title: "تسديد مخالفات",
+    description: "تسديد المخالفات المرورية",
+    icon: "Banknote",
+  },
+  {
+    id: "id_card_request",
+    title: "طلب استخراج هوية",
+    description: "تقديم طلب لاستخراج أو تجديد بطاقة الهوية",
+    icon: "IdCard",
   },
   {
     id: "driving_license",
@@ -105,10 +167,10 @@ export const serviceTypes = [
     icon: "CreditCard",
   },
   {
-    id: "violation_certificate",
-    title: "شهادة المخالفات",
-    description: "الحصول على شهادة بالمخالفات المرورية",
-    icon: "FileWarning",
+    id: "remove_service_suspension",
+    title: "طلب إزالة إيقاف خدمات",
+    description: "تقديم طلب لإزالة إيقاف الخدمات",
+    icon: "ShieldOff",
   },
 ] as const;
 
@@ -119,4 +181,18 @@ export const violationTypes = [
   "عدم ربط حزام الأمان",
   "استخدام الهاتف أثناء القيادة",
   "أخرى",
+] as const;
+
+export const suspensionTypes = [
+  "مالي",
+  "مروري",
+  "جنائي",
+  "إداري",
+  "أخرى",
+] as const;
+
+export const idRequestTypes = [
+  { value: "new", label: "إصدار جديد" },
+  { value: "renewal", label: "تجديد" },
+  { value: "replacement", label: "بدل فاقد/تالف" },
 ] as const;

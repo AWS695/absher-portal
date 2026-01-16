@@ -2,7 +2,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { violationCertificateSchema, violationTypes, type ViolationCertificateData } from "@shared/schema";
+import { idCardRequestSchema, idRequestTypes, type IdCardRequestData } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -24,30 +24,33 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 
-export function ViolationCertificateForm() {
+export function IdCardRequestForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
-  const form = useForm<ViolationCertificateData>({
-    resolver: zodResolver(violationCertificateSchema),
+  const form = useForm<IdCardRequestData>({
+    resolver: zodResolver(idCardRequestSchema),
     defaultValues: {
-      violationNumber: "",
-      violationDate: "",
-      violationType: "",
+      discordUsername: "",
+      fullName: "",
+      birthDate: "",
+      birthPlace: "",
+      currentIdNumber: "",
+      requestType: undefined,
     },
   });
 
   const mutation = useMutation({
-    mutationFn: async (data: ViolationCertificateData) => {
+    mutationFn: async (data: IdCardRequestData) => {
       return apiRequest("POST", "/api/requests", {
-        type: "violation_certificate",
+        type: "id_card_request",
         data: JSON.stringify(data),
       });
     },
     onSuccess: () => {
       toast({
         title: "تم إرسال الطلب بنجاح",
-        description: "طلبك في انتظار المراجعة",
+        description: "سيتم مراجعة طلبك في أقرب وقت",
       });
       queryClient.invalidateQueries({ queryKey: ["/api/requests"] });
       setLocation("/");
@@ -61,7 +64,7 @@ export function ViolationCertificateForm() {
     },
   });
 
-  const onSubmit = (data: ViolationCertificateData) => {
+  const onSubmit = (data: IdCardRequestData) => {
     mutation.mutate(data);
   };
 
@@ -70,15 +73,16 @@ export function ViolationCertificateForm() {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <FormField
           control={form.control}
-          name="violationNumber"
+          name="discordUsername"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>رقم المخالفة</FormLabel>
+              <FormLabel>يوزر الديسكورد</FormLabel>
               <FormControl>
                 <Input
-                  placeholder="أدخل رقم المخالفة"
+                  placeholder="أدخل يوزر الديسكورد"
                   {...field}
-                  data-testid="input-violation-number"
+                  dir="ltr"
+                  data-testid="input-discord-username"
                 />
               </FormControl>
               <FormMessage />
@@ -88,15 +92,33 @@ export function ViolationCertificateForm() {
 
         <FormField
           control={form.control}
-          name="violationDate"
+          name="fullName"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>تاريخ المخالفة</FormLabel>
+              <FormLabel>الاسم الكامل</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="أدخل اسمك الكامل"
+                  {...field}
+                  data-testid="input-full-name"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="birthDate"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>تاريخ الميلاد</FormLabel>
               <FormControl>
                 <Input
                   type="date"
                   {...field}
-                  data-testid="input-violation-date"
+                  data-testid="input-birth-date"
                 />
               </FormControl>
               <FormMessage />
@@ -106,20 +128,56 @@ export function ViolationCertificateForm() {
 
         <FormField
           control={form.control}
-          name="violationType"
+          name="birthPlace"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>نوع المخالفة</FormLabel>
+              <FormLabel>مكان الميلاد</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="أدخل مكان الميلاد"
+                  {...field}
+                  data-testid="input-birth-place"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="currentIdNumber"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>رقم الهوية الحالي (إن وجد)</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="أدخل رقم الهوية الحالي إن وجد"
+                  {...field}
+                  data-testid="input-current-id"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="requestType"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>نوع الطلب</FormLabel>
               <Select onValueChange={field.onChange} defaultValue={field.value}>
                 <FormControl>
-                  <SelectTrigger data-testid="select-violation-type">
-                    <SelectValue placeholder="اختر نوع المخالفة" />
+                  <SelectTrigger data-testid="select-request-type">
+                    <SelectValue placeholder="اختر نوع الطلب" />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {violationTypes.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {type}
+                  {idRequestTypes.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>
+                      {type.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
