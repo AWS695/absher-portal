@@ -97,9 +97,6 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="text-center text-xs text-muted-foreground mt-4">
-            أول مستخدم يسجل سيحصل على صلاحيات المدير تلقائياً
-          </p>
         </CardContent>
       </Card>
     </div>
