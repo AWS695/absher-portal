@@ -2,30 +2,9 @@ import { useAuth } from "@/lib/auth";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ServiceCard } from "@/components/ui/service-card";
 import { serviceTypes } from "@shared/schema";
-import { Card, CardContent } from "@/components/ui/card";
-import { FileText, CheckCircle, Clock, XCircle } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { Skeleton } from "@/components/ui/skeleton";
 
 export default function HomePage() {
   const { user } = useAuth();
-
-  const { data: stats, isLoading: statsLoading } = useQuery<{
-    total: number;
-    pending: number;
-    approved: number;
-    rejected: number;
-  }>({
-    queryKey: ["/api/requests/stats"],
-    enabled: !!user,
-  });
-
-  const statItems = [
-    { label: "إجمالي الطلبات", value: stats?.total ?? 0, icon: FileText, color: "text-blue-600 dark:text-blue-400" },
-    { label: "قيد المراجعة", value: stats?.pending ?? 0, icon: Clock, color: "text-yellow-600 dark:text-yellow-400" },
-    { label: "تمت الموافقة", value: stats?.approved ?? 0, icon: CheckCircle, color: "text-green-600 dark:text-green-400" },
-    { label: "مرفوض", value: stats?.rejected ?? 0, icon: XCircle, color: "text-red-600 dark:text-red-400" },
-  ];
 
   return (
     <MainLayout>
@@ -39,28 +18,6 @@ export default function HomePage() {
             <p className="mt-2 text-lg opacity-90">
               نرحب بك في منصة أبشر للخدمات الحكومية الإلكترونية
             </p>
-          </div>
-        </section>
-
-        <section>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {statItems.map((item) => (
-              <Card key={item.label} className="text-center">
-                <CardContent className="pt-6">
-                  {statsLoading ? (
-                    <Skeleton className="mx-auto h-8 w-16" />
-                  ) : (
-                    <>
-                      <item.icon className={`mx-auto h-8 w-8 ${item.color}`} />
-                      <p className="mt-2 text-2xl font-bold" data-testid={`stat-${item.label}`}>
-                        {item.value}
-                      </p>
-                      <p className="text-sm text-muted-foreground">{item.label}</p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
           </div>
         </section>
 

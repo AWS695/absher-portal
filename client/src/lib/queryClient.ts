@@ -1,18 +1,5 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
-function getAuthHeaders(): Record<string, string> {
-  const savedUser = localStorage.getItem("absher_user");
-  if (savedUser) {
-    try {
-      const user = JSON.parse(savedUser);
-      return { "X-User-Id": user.id };
-    } catch {
-      return {};
-    }
-  }
-  return {};
-}
-
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
@@ -25,9 +12,7 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
-  const headers: Record<string, string> = {
-    ...getAuthHeaders(),
-  };
+  const headers: Record<string, string> = {};
   
   if (data) {
     headers["Content-Type"] = "application/json";
@@ -52,7 +37,6 @@ export const getQueryFn: <T>(options: {
   async ({ queryKey }) => {
     const res = await fetch(queryKey.join("/") as string, {
       credentials: "include",
-      headers: getAuthHeaders(),
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {

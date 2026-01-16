@@ -1,60 +1,48 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/schema";
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (discordId: string, username: string, avatar?: string) => Promise<void>;
-  logout: () => void;
+  loginWithDiscord: () => void;
+  logout: () => Promise<void>;
   isAdmin: boolean;
   isReviewer: boolean;
-  getAuthHeaders: () => Record<string, string>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    const savedUser = localStorage.getItem("absher_user");
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
-    setIsLoading(false);
-  }, []);
+  const { data, isLoading } = useQuery<{ user: User | null }>({
+    queryKey: ["/api/auth/me"],
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
 
-  const login = async (discordId: string, username: string, avatar?: string) => {
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ discordId, username, avatar }),
-      });
-      const data = await response.json();
-      setUser(data.user);
-      localStorage.setItem("absher_user", JSON.stringify(data.user));
-    } catch (error) {
-      console.error("Login failed:", error);
-    }
+  const user = data?.user || null;
+
+  const loginWithDiscord = () => {
+    window.location.href = "/api/auth/discord";
   };
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem("absher_user");
+  const logout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+      window.location.href = "/";
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
   };
 
   const isAdmin = user?.role === "admin";
   const isReviewer = user?.role === "reviewer" || user?.role === "admin";
 
-  const getAuthHeaders = () => {
-    if (!user) return {};
-    return { "X-User-Id": user.id };
-  };
-
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, isAdmin, isReviewer, getAuthHeaders }}>
+    <AuthContext.Provider value={{ user, isLoading, loginWithDiscord, logout, isAdmin, isReviewer }}>
       {children}
     </AuthContext.Provider>
   );

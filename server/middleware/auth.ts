@@ -7,13 +7,14 @@ declare global {
       user?: {
         id: string;
         role: string;
+        username: string;
       };
     }
   }
 }
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
-  const userId = req.headers["x-user-id"] as string;
+  const userId = req.session?.userId;
   
   if (!userId) {
     return res.status(401).json({ error: "Authentication required" });
@@ -24,7 +25,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return res.status(401).json({ error: "User not found" });
   }
 
-  req.user = { id: user.id, role: user.role };
+  req.user = { id: user.id, role: user.role, username: user.username };
   next();
 }
 
