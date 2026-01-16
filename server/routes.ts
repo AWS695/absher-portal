@@ -9,9 +9,19 @@ import nacl from "tweetnacl";
 
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
-const DISCORD_REDIRECT_URI = process.env.REPLIT_DEV_DOMAIN 
-  ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/discord/callback`
-  : "http://localhost:5000/api/auth/discord/callback";
+
+function getRedirectUri(req?: any): string {
+  // Use request host if available for dynamic redirect
+  if (req?.headers?.host) {
+    const protocol = req.headers.host.includes('localhost') ? 'http' : 'https';
+    return `${protocol}://${req.headers.host}/api/auth/discord/callback`;
+  }
+  // Fallback to environment variables
+  if (process.env.REPLIT_DEV_DOMAIN) {
+    return `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/discord/callback`;
+  }
+  return "http://localhost:5000/api/auth/discord/callback";
+}
 
 const createRequestSchema = z.object({
   type: z.enum(["vehicle_transfer", "remove_reservation", "driving_license", "violation_certificate"]),
@@ -39,9 +49,10 @@ export async function registerRoutes(
       return res.status(500).json({ error: "Discord not configured" });
     }
     
+    const redirectUri = getRedirectUri(req);
     const params = new URLSearchParams({
       client_id: DISCORD_CLIENT_ID,
-      redirect_uri: DISCORD_REDIRECT_URI,
+      redirect_uri: redirectUri,
       response_type: "code",
       scope: "identify",
     });
@@ -57,6 +68,7 @@ export async function registerRoutes(
     }
 
     try {
+      const redirectUri = getRedirectUri(req);
       const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -65,7 +77,7 @@ export async function registerRoutes(
           client_secret: DISCORD_CLIENT_SECRET!,
           grant_type: "authorization_code",
           code,
-          redirect_uri: DISCORD_REDIRECT_URI,
+          redirect_uri: redirectUri,
         }),
       });
 
