@@ -32,22 +32,6 @@ const updateRoleSchema = z.object({
   role: z.enum(["admin", "reviewer", "user"]),
 });
 
-const registerSchema = z.object({
-  username: z.string().min(2, "اسم المستخدم يجب أن يكون حرفين على الأقل").max(32),
-  password: z.string().min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل"),
-});
-
-const loginSchema = z.object({
-  username: z.string().min(2),
-  password: z.string().min(1),
-});
-
-const activateSchema = z.object({
-  username: z.string().min(2),
-  password: z.string().min(6),
-  activationToken: z.string().min(1),
-});
-
 const ADMIN_USERNAMES = [
   "uv.x",
   "omarbinmayed",
@@ -57,10 +41,6 @@ const ADMIN_USERNAMES = [
   "9ay7",
   "ar_454",
 ];
-
-function generateActivationToken(): string {
-  return Math.random().toString(36).substring(2, 8).toUpperCase();
-}
 
 // Discord OAuth configuration
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
