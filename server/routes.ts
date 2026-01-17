@@ -70,7 +70,7 @@ const DISCORD_REDIRECT_URI = process.env.REPLIT_DEV_DOMAIN
   : `https://${process.env.REPLIT_DOMAINS?.split(',')[0] || 'localhost:5000'}/api/auth/discord/callback`;
 
 // Debug: Check if Discord secrets are loaded correctly
-console.log("Discord OAuth loaded - Client ID length:", DISCORD_CLIENT_ID?.length || 0, "Secret length:", DISCORD_CLIENT_SECRET?.length || 0);
+console.log("Discord OAuth loaded - Client ID starts with:", DISCORD_CLIENT_ID?.substring(0, 6) || "N/A", "Secret length:", DISCORD_CLIENT_SECRET?.length || 0);
 
 export async function registerRoutes(
   httpServer: Server,
