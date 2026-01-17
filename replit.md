@@ -41,7 +41,7 @@ shared/
 ```
 
 ## Features
-1. **Simple Login**: Users enter Discord username manually, admin assigns roles
+1. **Discord OAuth2 Login**: Users authenticate via Discord OAuth2 (no manual username entry)
 2. **Discord Channel Notifications**: New requests sent to Discord with approve/reject buttons
 3. **Services** (7 types):
    - تسجيل المركبة (Vehicle Registration)
@@ -102,7 +102,8 @@ shared/
    - التاريخ (History): Status change timeline
 
 ## API Endpoints
-- `POST /api/auth/login` - Login with Discord username
+- `GET /api/auth/discord` - Initiate Discord OAuth2 login (redirects to Discord)
+- `GET /api/auth/discord/callback` - Discord OAuth2 callback (exchanges code for token, creates user session)
 - `GET /api/auth/me` - Get current user from session
 - `POST /api/auth/logout` - Logout (destroy session)
 - `GET /api/users` - Get all users (admin only)
@@ -142,6 +143,8 @@ npm run db:push      # Push schema to database
 - **User**: Can submit service requests only
 
 ## Security Features
+- **Discord OAuth2 authentication**: Users must authenticate via Discord OAuth2 with verified identity
+- **OAuth state parameter**: CSRF protection for OAuth flow using random state verification
 - **Session-based authentication**: Server-side sessions stored in PostgreSQL (connect-pg-simple)
 - **httpOnly cookies**: Session cookies are httpOnly with sameSite=lax for CSRF protection
 - **Discord signature verification**: Interaction endpoint verifies Discord signatures using ed25519
@@ -149,13 +152,6 @@ npm run db:push      # Push schema to database
 - **Role-based authorization middleware**: Admin/reviewer routes protected with requireAdmin/requireReviewer
 - **Zod validation**: All API endpoints validate request bodies using Zod schemas
 - **Audit logging**: All user actions are logged with timestamps
-
-## Security Note
-This application uses a simple username-based login designed for internal/trusted environments. 
-For public deployment, consider implementing:
-- Discord OAuth2 for verified identity
-- Password authentication
-- IP-based access control
 
 ## Discord Setup
 1. Create a Discord application at https://discord.com/developers/applications
@@ -165,7 +161,8 @@ For public deployment, consider implementing:
 5. Copy PUBLIC KEY from General Information
 
 ## Recent Updates
-- 2026-01-16: Changed to simple username login (no OAuth required)
+- 2026-01-17: Implemented full Discord OAuth2 authentication (replaced manual username entry)
+- 2026-01-17: Removed discordUsername field from all 7 service forms (user authenticated via Discord)
 - 2026-01-16: Added Discord channel notifications with approve/reject buttons
 - 2026-01-16: Added Discord signature verification for interactions
 - 2026-01-16: Removed stats cards from homepage (kept in admin dashboard)
