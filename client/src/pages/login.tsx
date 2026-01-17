@@ -1,14 +1,13 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/components/theme-provider";
-import { Moon, Sun, Loader2, Shield, Lock, User2, Zap, Globe, CheckCircle2, ArrowLeft } from "lucide-react";
+import { Moon, Sun, Loader2, Shield, Lock, Zap, Globe, CheckCircle2 } from "lucide-react";
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
+import { SiDiscord } from "react-icons/si";
 
 const features = [
   {
@@ -60,13 +59,39 @@ function FloatingParticle({ delay, duration, size, left, top }: { delay: number;
 }
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const [username, setUsername] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const { toast } = useToast();
   const [currentFeature, setCurrentFeature] = useState(0);
+
+  useEffect(() => {
+    if (user) {
+      setLocation("/");
+    }
+  }, [user, setLocation]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    const error = params.get("error");
+    if (error) {
+      const errorMessages: Record<string, string> = {
+        no_code: "لم يتم استلام رمز التفويض",
+        invalid_state: "خطأ في التحقق من الأمان",
+        not_configured: "إعدادات Discord غير مكتملة",
+        token_failed: "فشل في الحصول على التوكن",
+        user_failed: "فشل في جلب بيانات المستخدم",
+        callback_failed: "خطأ في عملية تسجيل الدخول",
+      };
+      toast({
+        title: "خطأ في تسجيل الدخول",
+        description: errorMessages[error] || "حدث خطأ غير متوقع",
+        variant: "destructive",
+      });
+    }
+  }, [search, toast]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -75,23 +100,9 @@ export default function LoginPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!username.trim()) return;
-
+  const handleDiscordLogin = () => {
     setIsLoading(true);
-    try {
-      await login(username.trim());
-      setLocation("/");
-    } catch (error) {
-      toast({
-        title: "خطأ في تسجيل الدخول",
-        description: "الرجاء المحاولة مرة أخرى",
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoading(false);
-    }
+    window.location.href = "/api/auth/discord";
   };
 
   return (
@@ -246,41 +257,27 @@ export default function LoginPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-4">
-              <form onSubmit={handleSubmit} className="space-y-5">
-                <div className="space-y-2">
-                  <Label htmlFor="username" className="text-sm font-medium">اسم المستخدم</Label>
-                  <div className="relative">
-                    <User2 className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input
-                      id="username"
-                      type="text"
-                      placeholder="أدخل اسم المستخدم"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="pr-10 h-12 text-base"
-                      dir="ltr"
-                      data-testid="input-username"
-                      disabled={isLoading}
-                    />
-                  </div>
-                </div>
-
+              <div className="space-y-5">
                 <Button
-                  type="submit"
-                  className="w-full h-12 text-base gap-2 shadow-lg shadow-primary/20"
-                  disabled={isLoading || !username.trim()}
-                  data-testid="button-login"
+                  onClick={handleDiscordLogin}
+                  className="w-full h-12 text-base gap-3 bg-[#5865F2] hover:bg-[#4752C4] text-white shadow-lg"
+                  disabled={isLoading}
+                  data-testid="button-discord-login"
                 >
                   {isLoading ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
                   ) : (
                     <>
-                      تسجيل الدخول
-                      <ArrowLeft className="h-4 w-4" />
+                      <SiDiscord className="h-5 w-5" />
+                      تسجيل الدخول عبر Discord
                     </>
                   )}
                 </Button>
-              </form>
+                
+                <p className="text-center text-sm text-muted-foreground">
+                  سجّل دخولك باستخدام حساب Discord الخاص بك
+                </p>
+              </div>
 
               <div className="mt-8 space-y-4">
                 <div className="relative">

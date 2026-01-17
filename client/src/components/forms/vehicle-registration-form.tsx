@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { User, Car, CheckCircle } from "lucide-react";
 
 const formSteps: FormStep[] = [
-  { id: "personal", title: "البيانات الشخصية", fields: ["discordUsername", "nationalId"] },
+  { id: "personal", title: "البيانات الشخصية", fields: ["nationalId"] },
   { id: "vehicle", title: "بيانات المركبة", fields: ["vehicleType", "vehicleModel", "vehicleYear", "chassisNumber"] },
   { id: "confirm", title: "التأكيد", fields: [] },
 ];
@@ -31,7 +31,6 @@ export function VehicleRegistrationForm() {
   const form = useForm<VehicleRegistrationData>({
     resolver: zodResolver(vehicleRegistrationSchema),
     defaultValues: {
-      discordUsername: "",
       nationalId: "",
       vehicleType: "",
       vehicleModel: "",
@@ -93,25 +92,6 @@ export function VehicleRegistrationForm() {
             <h3 className="font-semibold">البيانات الشخصية</h3>
           </div>
           
-          <FormField
-            control={form.control}
-            name="discordUsername"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>يوزر الديسكورد</FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder="أدخل يوزر الديسكورد"
-                    {...field}
-                    dir="ltr"
-                    data-testid="input-discord-username"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
           <FormField
             control={form.control}
             name="nationalId"
@@ -234,10 +214,6 @@ export function VehicleRegistrationForm() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">يوزر الديسكورد:</span>
-                  <span className="font-medium" dir="ltr">{values.discordUsername || "-"}</span>
-                </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">رقم الهوية:</span>
                   <span className="font-medium">{values.nationalId || "-"}</span>

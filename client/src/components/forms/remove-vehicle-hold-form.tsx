@@ -25,7 +25,6 @@ export function RemoveVehicleHoldForm() {
   const form = useForm<RemoveVehicleHoldData>({
     resolver: zodResolver(removeVehicleHoldSchema),
     defaultValues: {
-      discordUsername: "",
       nationalId: "",
       vehicleNumber: "",
       holdReason: "",
@@ -64,25 +63,6 @@ export function RemoveVehicleHoldForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <FormField
-          control={form.control}
-          name="discordUsername"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>يوزر الديسكورد</FormLabel>
-              <FormControl>
-                <Input
-                  placeholder="أدخل يوزر الديسكورد"
-                  {...field}
-                  dir="ltr"
-                  data-testid="input-discord-username"
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
         <FormField
           control={form.control}
           name="nationalId"

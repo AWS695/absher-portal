@@ -96,10 +96,7 @@ export type RequestComment = typeof requestComments.$inferSelect;
 export type InsertRequestHistory = z.infer<typeof insertRequestHistorySchema>;
 export type RequestHistory = typeof requestHistory.$inferSelect;
 
-const discordUsernameField = z.string().min(2, "يوزر الديسكورد مطلوب").max(32, "يوزر الديسكورد طويل جداً");
-
 export const vehicleRegistrationSchema = z.object({
-  discordUsername: discordUsernameField,
   nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
   vehicleType: z.string().min(1, "نوع المركبة مطلوب"),
   vehicleModel: z.string().min(1, "موديل المركبة مطلوب"),
@@ -108,7 +105,6 @@ export const vehicleRegistrationSchema = z.object({
 });
 
 export const removeVehicleHoldSchema = z.object({
-  discordUsername: discordUsernameField,
   nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
   vehicleNumber: z.string().min(1, "رقم المركبة مطلوب"),
   holdReason: z.string().min(1, "سبب الحجز مطلوب"),
@@ -116,7 +112,6 @@ export const removeVehicleHoldSchema = z.object({
 });
 
 export const vehicleTransferSchema = z.object({
-  discordUsername: discordUsernameField,
   nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
   vehicleNumber: z.string().min(1, "رقم المركبة مطلوب"),
   newOwnerName: z.string().min(2, "اسم المالك الجديد مطلوب"),
@@ -125,7 +120,6 @@ export const vehicleTransferSchema = z.object({
 });
 
 export const payViolationsSchema = z.object({
-  discordUsername: discordUsernameField,
   nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
   violationNumber: z.string().min(1, "رقم المخالفة مطلوب"),
   violationType: z.string().min(1, "نوع المخالفة مطلوب"),
@@ -133,7 +127,6 @@ export const payViolationsSchema = z.object({
 });
 
 export const idCardRequestSchema = z.object({
-  discordUsername: discordUsernameField,
   fullName: z.string().min(2, "الاسم الكامل مطلوب"),
   birthDate: z.string().min(1, "تاريخ الميلاد مطلوب"),
   birthPlace: z.string().min(1, "مكان الميلاد مطلوب"),
@@ -144,7 +137,6 @@ export const idCardRequestSchema = z.object({
 });
 
 export const drivingLicenseSchema = z.object({
-  discordUsername: discordUsernameField,
   applicantName: z.string().min(2, "اسم المتقدم مطلوب"),
   nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
   birthDate: z.string().min(1, "تاريخ الميلاد مطلوب"),
@@ -154,7 +146,6 @@ export const drivingLicenseSchema = z.object({
 });
 
 export const removeServiceSuspensionSchema = z.object({
-  discordUsername: discordUsernameField,
   nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
   suspensionType: z.string().min(1, "نوع الإيقاف مطلوب"),
   suspensionReason: z.string().min(1, "سبب الإيقاف مطلوب"),

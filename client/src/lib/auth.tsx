@@ -1,12 +1,10 @@
 import { createContext, useContext, ReactNode } from "react";
-import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/schema";
-import { apiRequest } from "./queryClient";
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (username: string) => Promise<void>;
   logout: () => Promise<void>;
   isAdmin: boolean;
   isReviewer: boolean;
@@ -25,16 +23,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const user = data?.user || null;
 
-  const login = async (username: string) => {
-    await apiRequest("POST", "/api/auth/login", { username });
-    await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
-  };
-
   const logout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
       queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
-      window.location.href = "/";
+      window.location.href = "/login";
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -44,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isReviewer = user?.role === "reviewer" || user?.role === "admin";
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, isAdmin, isReviewer }}>
+    <AuthContext.Provider value={{ user, isLoading, logout, isAdmin, isReviewer }}>
       {children}
     </AuthContext.Provider>
   );
