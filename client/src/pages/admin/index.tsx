@@ -253,7 +253,7 @@ export default function AdminDashboard() {
   );
 
   const filteredUsers = users.filter((u) =>
-    u.username.includes(searchQuery) || u.discordId.includes(searchQuery)
+    u.username.includes(searchQuery) || (u.discordId && u.discordId.includes(searchQuery))
   );
 
   // Generate chart data
@@ -564,6 +564,90 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
         )}
+
+        {/* Live Activity Feed */}
+        <Card className="backdrop-blur-sm bg-card/95 border-primary/20">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Activity className="h-5 w-5 text-primary" />
+                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+                </div>
+                <CardTitle className="text-lg">النشاطات المباشرة</CardTitle>
+              </div>
+              <Badge variant="outline" className="gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+                مباشر
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ScrollArea className="h-[200px]">
+              <div className="space-y-3">
+                {logsLoading ? (
+                  [...Array(5)].map((_, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <Skeleton className="h-8 w-8 rounded-full" />
+                      <div className="flex-1 space-y-1">
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-3 w-1/2" />
+                      </div>
+                    </div>
+                  ))
+                ) : auditLogs.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    لا توجد نشاطات حديثة
+                  </div>
+                ) : (
+                  auditLogs.slice(0, 10).map((log, index) => {
+                    const logUser = users.find(u => u.id === log.userId);
+                    const getActionIcon = (action: string) => {
+                      if (action.includes("approved")) return <CheckCircle className="h-4 w-4 text-green-500" />;
+                      if (action.includes("rejected")) return <XCircle className="h-4 w-4 text-red-500" />;
+                      if (action.includes("login")) return <Users className="h-4 w-4 text-blue-500" />;
+                      if (action.includes("request")) return <FileText className="h-4 w-4 text-primary" />;
+                      return <Activity className="h-4 w-4 text-muted-foreground" />;
+                    };
+                    const getActionText = (action: string, details?: string | null) => {
+                      if (action === "user_login") return "قام بتسجيل الدخول";
+                      if (action === "request_created") return "قدم طلب جديد";
+                      if (action === "request_approved") return "وافق على طلب";
+                      if (action === "request_rejected") return "رفض طلب";
+                      if (action === "role_updated") return "تم تحديث صلاحياته";
+                      if (action === "comment_added") return "أضاف تعليق";
+                      return details || action;
+                    };
+                    return (
+                      <div 
+                        key={log.id} 
+                        className="flex items-start gap-3 p-2 rounded-lg hover-elevate transition-all duration-200"
+                        style={{ animationDelay: `${index * 50}ms` }}
+                      >
+                        <Avatar className="h-8 w-8 border-2 border-background shadow-sm">
+                          <AvatarImage src={logUser?.avatar || undefined} />
+                          <AvatarFallback className="text-xs bg-primary/10">
+                            {logUser?.username?.slice(0, 2) || "؟"}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium text-sm">{logUser?.username || "مستخدم"}</span>
+                            {getActionIcon(log.action)}
+                            <span className="text-sm text-muted-foreground">{getActionText(log.action, log.details)}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {log.createdAt ? format(new Date(log.createdAt), "hh:mm a - dd MMM", { locale: ar }) : "-"}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </ScrollArea>
+          </CardContent>
+        </Card>
 
         <Tabs defaultValue="requests" className="space-y-4">
           <TabsList className="grid w-full grid-cols-3">

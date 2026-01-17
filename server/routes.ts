@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertRequestSchema } from "@shared/schema";
 import { z } from "zod";
 import { requireAuth, requireAdmin, requireReviewer } from "./middleware/auth";
-import { sendRequestNotification, handleInteraction } from "./discord";
+import { sendRequestNotification, handleInteraction, sendLoginNotification } from "./discord";
 import nacl from "tweetnacl";
 import bcrypt from "bcryptjs";
 
@@ -204,6 +204,9 @@ export async function registerRoutes(
         details: `تسجيل دخول عبر Discord: ${username}`,
       });
       
+      // Send Discord notification for login
+      sendLoginNotification(username, "discord", avatar);
+      
       res.redirect("/");
     } catch (error) {
       console.error("Discord OAuth error:", error);
@@ -357,6 +360,9 @@ export async function registerRoutes(
         action: "user_login",
         details: `تسجيل دخول: ${user.username}`,
       });
+      
+      // Send Discord notification for login
+      sendLoginNotification(user.username, "password", user.avatar);
       
       res.json({ user });
     } catch (error) {

@@ -140,6 +140,46 @@ export async function updateRequestMessage(messageId: string, status: "approved"
   }
 }
 
+export async function sendLoginNotification(username: string, method: "discord" | "password", avatar?: string | null): Promise<void> {
+  if (!DISCORD_BOT_TOKEN || !DISCORD_CHANNEL_ID) {
+    return;
+  }
+
+  try {
+    const methodText = method === "discord" ? "Discord OAuth" : "اسم المستخدم وكلمة المرور";
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" });
+    const dateStr = now.toLocaleDateString("ar-SA");
+    
+    const embed = {
+      title: "🔐 تسجيل دخول جديد",
+      color: 0x5865F2,
+      thumbnail: avatar ? { url: avatar } : undefined,
+      fields: [
+        { name: "👤 المستخدم", value: username, inline: true },
+        { name: "🔑 طريقة الدخول", value: methodText, inline: true },
+        { name: "🕐 الوقت", value: timeStr, inline: true },
+        { name: "📅 التاريخ", value: dateStr, inline: true },
+      ],
+      timestamp: new Date().toISOString(),
+      footer: { text: "منصة أبشر - سجل الدخول" },
+    };
+
+    await fetch(`https://discord.com/api/v10/channels/${DISCORD_CHANNEL_ID}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        embeds: [embed],
+      }),
+    });
+  } catch (error) {
+    console.error("Error sending login notification:", error);
+  }
+}
+
 export async function handleInteraction(interaction: any): Promise<{ type: number; data?: any }> {
   if (interaction.type === 3) {
     const customId = interaction.data.custom_id;
