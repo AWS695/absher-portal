@@ -115,6 +115,7 @@ export async function registerRoutes(
       }
       
       // Exchange code for token
+      console.log("Discord OAuth: Exchanging code, redirect_uri:", DISCORD_REDIRECT_URI);
       const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
         method: "POST",
         headers: {
@@ -130,7 +131,8 @@ export async function registerRoutes(
       });
       
       if (!tokenResponse.ok) {
-        console.error("Discord token exchange failed:", await tokenResponse.text());
+        const errorText = await tokenResponse.text();
+        console.error("Discord token exchange failed:", errorText, "Status:", tokenResponse.status);
         return res.redirect("/login?error=token_exchange_failed");
       }
       
