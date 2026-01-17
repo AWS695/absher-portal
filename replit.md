@@ -41,7 +41,7 @@ shared/
 ```
 
 ## Features
-1. **Username/Password Authentication**: Users register with Discord username and password, then activate account with token
+1. **Dual Authentication**: Users can login via Discord OAuth2 OR username/password with account activation
 2. **Discord Channel Notifications**: New requests sent to Discord with approve/reject buttons
 3. **Services** (7 types):
    - تسجيل المركبة (Vehicle Registration)
@@ -102,6 +102,8 @@ shared/
    - التاريخ (History): Status change timeline
 
 ## API Endpoints
+- `GET /api/auth/discord` - Initiate Discord OAuth2 login (redirects to Discord)
+- `GET /api/auth/discord/callback` - Discord OAuth2 callback (exchanges code for token, creates user session)
 - `POST /api/auth/register` - Register new user (returns activation token)
 - `POST /api/auth/activate` - Activate account with token
 - `POST /api/auth/login` - Login with username/password
@@ -144,8 +146,10 @@ npm run db:push      # Push schema to database
 - **User**: Can submit service requests only
 
 ## Security Features
-- **Password hashing**: bcrypt with salt for secure password storage
-- **Account activation**: Users must verify with activation token after registration
+- **Discord OAuth2 authentication**: Users can authenticate via Discord OAuth2 with verified identity
+- **Password hashing**: bcrypt with salt for secure password storage (for username/password login)
+- **Account activation**: Users must verify with activation token after registration (for username/password)
+- **OAuth state parameter**: CSRF protection for OAuth flow using random state verification
 - **Session-based authentication**: Server-side sessions stored in PostgreSQL (connect-pg-simple)
 - **httpOnly cookies**: Session cookies are httpOnly with sameSite=lax for CSRF protection
 - **Discord signature verification**: Interaction endpoint verifies Discord signatures using ed25519
@@ -162,7 +166,7 @@ npm run db:push      # Push schema to database
 5. Copy PUBLIC KEY from General Information
 
 ## Recent Updates
-- 2026-01-17: Changed to username/password authentication with account activation
+- 2026-01-17: Added dual authentication (Discord OAuth + username/password)
 - 2026-01-17: Added registration page with activation token system
 - 2026-01-17: Password hashing with bcrypt for security
 - 2026-01-16: Added Discord channel notifications with approve/reject buttons
