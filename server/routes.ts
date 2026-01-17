@@ -45,41 +45,132 @@ const ADMIN_USERNAMES = [
   "ar_454",
 ];
 
+const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
+const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
+
+function getRedirectUri() {
+  const domain = process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0];
+  return `https://${domain}/api/auth/discord/callback`;
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   
-  // Simple login with Discord username
-  app.post("/api/auth/login", async (req, res) => {
+  // Discord OAuth2 - Redirect to Discord
+  app.get("/api/auth/discord", (req, res) => {
+    if (!DISCORD_CLIENT_ID) {
+      return res.status(500).json({ error: "Discord not configured" });
+    }
+    
+    const state = Math.random().toString(36).substring(2, 15);
+    req.session.oauthState = state;
+    
+    const redirectUri = getRedirectUri();
+    const scope = "identify";
+    
+    const authUrl = `https://discord.com/api/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${scope}&state=${state}`;
+    
+    res.redirect(authUrl);
+  });
+
+  // Discord OAuth2 - Callback
+  app.get("/api/auth/discord/callback", async (req, res) => {
     try {
-      const { username } = loginSchema.parse(req.body);
+      const { code, state } = req.query;
       
-      // Check if user exists by username
-      let user = await storage.getUserByUsername(username);
+      if (!code || typeof code !== "string") {
+        return res.redirect("/login?error=no_code");
+      }
+      
+      if (state !== req.session.oauthState) {
+        return res.redirect("/login?error=invalid_state");
+      }
+      
+      delete req.session.oauthState;
+      
+      if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET) {
+        return res.redirect("/login?error=not_configured");
+      }
+      
+      const redirectUri = getRedirectUri();
+      
+      // Exchange code for access token
+      const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          client_id: DISCORD_CLIENT_ID,
+          client_secret: DISCORD_CLIENT_SECRET,
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: redirectUri,
+        }),
+      });
+      
+      if (!tokenResponse.ok) {
+        console.error("Token exchange failed:", await tokenResponse.text());
+        return res.redirect("/login?error=token_failed");
+      }
+      
+      const tokenData = await tokenResponse.json() as { access_token: string };
+      
+      // Get user info from Discord
+      const userResponse = await fetch("https://discord.com/api/users/@me", {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+        },
+      });
+      
+      if (!userResponse.ok) {
+        console.error("User fetch failed:", await userResponse.text());
+        return res.redirect("/login?error=user_failed");
+      }
+      
+      const discordUser = await userResponse.json() as {
+        id: string;
+        username: string;
+        global_name: string | null;
+        avatar: string | null;
+      };
+      
+      // Create or update user in database
+      let user = await storage.getUserByDiscordId(discordUser.id);
       
       if (!user) {
-        const isAdmin = ADMIN_USERNAMES.includes(username.toLowerCase()) || 
-                        ADMIN_USERNAMES.includes(username);
+        const displayName = discordUser.global_name || discordUser.username;
+        const isAdmin = ADMIN_USERNAMES.includes(discordUser.username.toLowerCase()) || 
+                        ADMIN_USERNAMES.includes(discordUser.username);
+        
         user = await storage.createUser({
-          discordId: username,
-          username,
-          avatar: null,
+          discordId: discordUser.id,
+          username: displayName,
+          avatar: discordUser.avatar ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png` : null,
           role: isAdmin ? "admin" : "user",
         });
         
         await storage.createAuditLog({
           userId: user.id,
           action: "user_created",
-          details: `New user registered: ${username}`,
+          details: `New user registered via Discord: ${displayName}`,
         });
+      } else {
+        // Update user info from Discord
+        const displayName = discordUser.global_name || discordUser.username;
+        user = await storage.updateUser(user.id, {
+          username: displayName,
+          avatar: discordUser.avatar ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png` : null,
+        }) || user;
       }
-
+      
       req.session.userId = user.id;
-      res.json({ user });
+      res.redirect("/");
     } catch (error) {
-      console.error("Login error:", error);
-      res.status(400).json({ error: "Invalid username" });
+      console.error("Discord callback error:", error);
+      res.redirect("/login?error=callback_failed");
     }
   });
 
