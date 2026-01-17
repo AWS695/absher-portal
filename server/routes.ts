@@ -69,9 +69,6 @@ const DISCORD_REDIRECT_URI = process.env.REPLIT_DEV_DOMAIN
   ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/discord/callback`
   : `https://${process.env.REPLIT_DOMAINS?.split(',')[0] || 'localhost:5000'}/api/auth/discord/callback`;
 
-// Debug: Check if Discord secrets are loaded correctly
-console.log("Discord OAuth loaded - Client ID starts with:", DISCORD_CLIENT_ID?.substring(0, 6) || "N/A", "Secret length:", DISCORD_CLIENT_SECRET?.length || 0);
-
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -118,7 +115,6 @@ export async function registerRoutes(
       }
       
       // Exchange code for token
-      console.log("Discord OAuth: Exchanging code, redirect_uri:", DISCORD_REDIRECT_URI);
       const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
         method: "POST",
         headers: {
@@ -134,8 +130,7 @@ export async function registerRoutes(
       });
       
       if (!tokenResponse.ok) {
-        const errorText = await tokenResponse.text();
-        console.error("Discord token exchange failed:", errorText, "Status:", tokenResponse.status);
+        console.error("Discord token exchange failed");
         return res.redirect("/login?error=token_exchange_failed");
       }
       
@@ -171,7 +166,7 @@ export async function registerRoutes(
           // Update existing user with Discord ID
           await storage.updateUser(user.id, { 
             discordId, 
-            avatarUrl: avatar,
+            avatar: avatar,
             accountStatus: "active" 
           });
         } else {
@@ -182,7 +177,7 @@ export async function registerRoutes(
           user = await storage.createUser({
             username,
             discordId,
-            avatarUrl: avatar,
+            avatar: avatar,
             role: isAdmin ? "admin" : "user",
             accountStatus: "active",
           });
@@ -195,8 +190,8 @@ export async function registerRoutes(
         }
       } else {
         // Update avatar if changed
-        if (avatar !== user.avatarUrl) {
-          await storage.updateUser(user.id, { avatarUrl: avatar });
+        if (avatar !== user.avatar) {
+          await storage.updateUser(user.id, { avatar: avatar });
         }
       }
       
