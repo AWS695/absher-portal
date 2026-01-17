@@ -8,6 +8,8 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import LoginPage from "@/pages/login";
+import RegisterPage from "@/pages/register";
+import ActivatePage from "@/pages/activate";
 import ServicesPage from "@/pages/services";
 import ServiceFormPage from "@/pages/service-form";
 import RequestTrackerPage from "@/pages/request-tracker";
@@ -38,6 +40,8 @@ function Router() {
     <Switch>
       <Route path="/" component={() => <ProtectedRoute component={HomePage} />} />
       <Route path="/login" component={LoginPage} />
+      <Route path="/register" component={RegisterPage} />
+      <Route path="/activate" component={ActivatePage} />
       <Route path="/services" component={() => <ProtectedRoute component={ServicesPage} />} />
       <Route path="/service/:serviceId" component={() => <ProtectedRoute component={ServiceFormPage} />} />
       <Route path="/request/:requestId" component={() => <ProtectedRoute component={RequestTrackerPage} />} />

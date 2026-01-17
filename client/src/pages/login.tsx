@@ -1,13 +1,26 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/components/theme-provider";
-import { Moon, Sun, Loader2, Shield, Lock, Zap, Globe, CheckCircle2 } from "lucide-react";
+import { Moon, Sun, Loader2, Shield, Lock, Zap, Globe, CheckCircle2, Eye, EyeOff, UserPlus } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useLocation, useSearch } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { SiDiscord } from "react-icons/si";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+
+const loginSchema = z.object({
+  username: z.string().min(2, "اسم المستخدم مطلوب"),
+  password: z.string().min(1, "كلمة المرور مطلوبة"),
+});
+
+type LoginFormData = z.infer<typeof loginSchema>;
 
 const features = [
   {
@@ -66,6 +79,15 @@ export default function LoginPage() {
   const search = useSearch();
   const { toast } = useToast();
   const [currentFeature, setCurrentFeature] = useState(0);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const form = useForm<LoginFormData>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      username: "",
+      password: "",
+    },
+  });
 
   useEffect(() => {
     if (user) {
@@ -78,12 +100,9 @@ export default function LoginPage() {
     const error = params.get("error");
     if (error) {
       const errorMessages: Record<string, string> = {
-        no_code: "لم يتم استلام رمز التفويض",
-        invalid_state: "خطأ في التحقق من الأمان",
-        not_configured: "إعدادات Discord غير مكتملة",
-        token_failed: "فشل في الحصول على التوكن",
-        user_failed: "فشل في جلب بيانات المستخدم",
-        callback_failed: "خطأ في عملية تسجيل الدخول",
+        invalid_credentials: "اسم المستخدم أو كلمة المرور غير صحيحة",
+        account_pending: "الحساب غير مفعل",
+        account_disabled: "هذا الحساب معطل",
       };
       toast({
         title: "خطأ في تسجيل الدخول",
@@ -100,10 +119,41 @@ export default function LoginPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleDiscordLogin = () => {
+  async function onSubmit(data: LoginFormData) {
     setIsLoading(true);
-    window.location.href = "/api/auth/discord";
-  };
+    try {
+      const response = await apiRequest("POST", "/api/auth/login", data);
+      const result = await response.json();
+      
+      if (result.needsActivation) {
+        toast({
+          title: "الحساب غير مفعل",
+          description: "يرجى تفعيل حسابك أولاً",
+          variant: "destructive",
+        });
+        setLocation(`/activate?username=${encodeURIComponent(result.username)}`);
+        return;
+      }
+      
+      if (result.user) {
+        await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+        toast({
+          title: "تم تسجيل الدخول",
+          description: `مرحباً ${result.user.username}`,
+        });
+        setLocation("/");
+      }
+    } catch (error: any) {
+      const errorMessage = error.message || "حدث خطأ أثناء تسجيل الدخول";
+      toast({
+        title: "خطأ",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   return (
     <div className="min-h-screen flex relative overflow-hidden">
@@ -257,52 +307,109 @@ export default function LoginPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-4">
-              <div className="space-y-5">
-                <Button
-                  onClick={handleDiscordLogin}
-                  className="w-full h-12 text-base gap-3 bg-[#5865F2] hover:bg-[#4752C4] text-white shadow-lg"
-                  disabled={isLoading}
-                  data-testid="button-discord-login"
-                >
-                  {isLoading ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <>
-                      <SiDiscord className="h-5 w-5" />
-                      تسجيل الدخول عبر Discord
-                    </>
-                  )}
-                </Button>
-                
-                <p className="text-center text-sm text-muted-foreground">
-                  سجّل دخولك باستخدام حساب Discord الخاص بك
-                </p>
-              </div>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="username"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center gap-2">
+                          <SiDiscord className="h-4 w-4" />
+                          يوزر الديسكورد
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="أدخل يوزر الديسكورد"
+                            {...field}
+                            dir="ltr"
+                            data-testid="input-username"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-              <div className="mt-8 space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>كلمة المرور</FormLabel>
+                        <FormControl>
+                          <div className="relative">
+                            <Input
+                              type={showPassword ? "text" : "password"}
+                              placeholder="أدخل كلمة المرور"
+                              {...field}
+                              data-testid="input-password"
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="absolute left-1 top-1/2 -translate-y-1/2 h-7 w-7"
+                              onClick={() => setShowPassword(!showPassword)}
+                            >
+                              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </Button>
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <Button 
+                    type="submit" 
+                    className="w-full h-12 text-base"
+                    disabled={isLoading}
+                    data-testid="button-login"
+                  >
+                    {isLoading ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : (
+                      "تسجيل الدخول"
+                    )}
+                  </Button>
+                </form>
+              </Form>
+
+              <div className="mt-6 space-y-4">
                 <div className="relative">
                   <div className="absolute inset-0 flex items-center">
                     <div className="w-full border-t" />
                   </div>
                   <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-card px-2 text-muted-foreground">مميزات المنصة</span>
+                    <span className="bg-card px-2 text-muted-foreground">أو</span>
                   </div>
                 </div>
                 
-                <div className="grid grid-cols-2 gap-3">
-                  {features.slice(0, 4).map((feature, index) => (
-                    <motion.div
-                      key={index}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.3 + index * 0.1 }}
-                      className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 text-sm"
-                    >
-                      <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-                      <span className="text-muted-foreground text-xs">{feature.title}</span>
-                    </motion.div>
-                  ))}
-                </div>
+                <Button 
+                  variant="outline" 
+                  className="w-full gap-2"
+                  onClick={() => setLocation("/register")}
+                  data-testid="button-register"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  إنشاء حساب جديد
+                </Button>
+              </div>
+
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                {features.slice(0, 4).map((feature, index) => (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.3 + index * 0.1 }}
+                    className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 text-sm"
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                    <span className="text-muted-foreground text-xs">{feature.title}</span>
+                  </motion.div>
+                ))}
               </div>
 
               <div className="mt-6 text-center">

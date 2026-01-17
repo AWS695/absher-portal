@@ -16,12 +16,19 @@ export const requestTypeEnum = pgEnum("request_type", [
 ]);
 export const licenseTypeEnum = pgEnum("license_type", ["private", "commercial"]);
 
+export const accountStatusEnum = pgEnum("account_status", ["pending", "active", "disabled"]);
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  discordId: text("discord_id").notNull().unique(),
-  username: text("username").notNull(),
+  discordId: text("discord_id").unique(),
+  username: text("username").notNull().unique(),
+  passwordHash: text("password_hash"),
   avatar: text("avatar"),
   role: text("role").notNull().default("user"),
+  accountStatus: text("account_status").notNull().default("pending"),
+  activationToken: text("activation_token"),
+  activationTokenExpiresAt: timestamp("activation_token_expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const requests = pgTable("requests", {

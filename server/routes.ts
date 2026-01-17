@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireAuth, requireAdmin, requireReviewer } from "./middleware/auth";
 import { sendRequestNotification, handleInteraction } from "./discord";
 import nacl from "tweetnacl";
+import bcrypt from "bcryptjs";
 
 const createRequestSchema = z.object({
   type: z.enum([
@@ -31,6 +32,22 @@ const updateRoleSchema = z.object({
   role: z.enum(["admin", "reviewer", "user"]),
 });
 
+const registerSchema = z.object({
+  username: z.string().min(2, "اسم المستخدم يجب أن يكون حرفين على الأقل").max(32),
+  password: z.string().min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل"),
+});
+
+const loginSchema = z.object({
+  username: z.string().min(2),
+  password: z.string().min(1),
+});
+
+const activateSchema = z.object({
+  username: z.string().min(2),
+  password: z.string().min(6),
+  activationToken: z.string().min(1),
+});
+
 const ADMIN_USERNAMES = [
   "uv.x",
   "omarbinmayed",
@@ -41,12 +58,8 @@ const ADMIN_USERNAMES = [
   "ar_454",
 ];
 
-const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
-const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
-
-function getRedirectUri() {
-  const domain = process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0];
-  return `https://${domain}/api/auth/discord/callback`;
+function generateActivationToken(): string {
+  return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
 
 export async function registerRoutes(
@@ -54,119 +67,160 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   
-  // Discord OAuth2 - Redirect to Discord
-  app.get("/api/auth/discord", (req, res) => {
-    if (!DISCORD_CLIENT_ID) {
-      return res.status(500).json({ error: "Discord not configured" });
+  // Register new user
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const data = registerSchema.parse(req.body);
+      
+      // Check if username already exists
+      const existingUser = await storage.getUserByUsername(data.username);
+      if (existingUser) {
+        return res.status(400).json({ error: "اسم المستخدم موجود مسبقاً" });
+      }
+      
+      // Generate activation token
+      const activationToken = generateActivationToken();
+      const passwordHash = await bcrypt.hash(data.password, 10);
+      
+      // Check if admin
+      const isAdmin = ADMIN_USERNAMES.includes(data.username.toLowerCase()) || 
+                      ADMIN_USERNAMES.includes(data.username);
+      
+      // Create user with pending status
+      const user = await storage.createUser({
+        username: data.username,
+        passwordHash,
+        role: isAdmin ? "admin" : "user",
+        accountStatus: "pending",
+        activationToken,
+        activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
+      });
+      
+      await storage.createAuditLog({
+        userId: user.id,
+        action: "user_created",
+        details: `تم إنشاء حساب جديد: ${data.username}`,
+      });
+      
+      res.json({ 
+        success: true, 
+        message: "تم إنشاء الحساب بنجاح. يرجى تفعيل حسابك",
+        activationToken, // Return token for user to see
+        username: data.username
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
+      console.error("Registration error:", error);
+      res.status(500).json({ error: "حدث خطأ أثناء التسجيل" });
     }
-    
-    const state = Math.random().toString(36).substring(2, 15);
-    req.session.oauthState = state;
-    
-    const redirectUri = getRedirectUri();
-    const scope = "identify";
-    
-    const authUrl = `https://discord.com/api/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${scope}&state=${state}`;
-    
-    res.redirect(authUrl);
   });
 
-  // Discord OAuth2 - Callback
-  app.get("/api/auth/discord/callback", async (req, res) => {
+  // Activate account
+  app.post("/api/auth/activate", async (req, res) => {
     try {
-      const { code, state } = req.query;
+      const data = activateSchema.parse(req.body);
       
-      if (!code || typeof code !== "string") {
-        return res.redirect("/login?error=no_code");
-      }
-      
-      if (state !== req.session.oauthState) {
-        return res.redirect("/login?error=invalid_state");
-      }
-      
-      delete req.session.oauthState;
-      
-      if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET) {
-        return res.redirect("/login?error=not_configured");
-      }
-      
-      const redirectUri = getRedirectUri();
-      
-      // Exchange code for access token
-      const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: new URLSearchParams({
-          client_id: DISCORD_CLIENT_ID,
-          client_secret: DISCORD_CLIENT_SECRET,
-          grant_type: "authorization_code",
-          code,
-          redirect_uri: redirectUri,
-        }),
-      });
-      
-      if (!tokenResponse.ok) {
-        console.error("Token exchange failed:", await tokenResponse.text());
-        return res.redirect("/login?error=token_failed");
-      }
-      
-      const tokenData = await tokenResponse.json() as { access_token: string };
-      
-      // Get user info from Discord
-      const userResponse = await fetch("https://discord.com/api/users/@me", {
-        headers: {
-          Authorization: `Bearer ${tokenData.access_token}`,
-        },
-      });
-      
-      if (!userResponse.ok) {
-        console.error("User fetch failed:", await userResponse.text());
-        return res.redirect("/login?error=user_failed");
-      }
-      
-      const discordUser = await userResponse.json() as {
-        id: string;
-        username: string;
-        global_name: string | null;
-        avatar: string | null;
-      };
-      
-      // Create or update user in database
-      let user = await storage.getUserByDiscordId(discordUser.id);
-      
+      const user = await storage.getUserByUsername(data.username);
       if (!user) {
-        const displayName = discordUser.global_name || discordUser.username;
-        const isAdmin = ADMIN_USERNAMES.includes(discordUser.username.toLowerCase()) || 
-                        ADMIN_USERNAMES.includes(discordUser.username);
-        
-        user = await storage.createUser({
-          discordId: discordUser.id,
-          username: displayName,
-          avatar: discordUser.avatar ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png` : null,
-          role: isAdmin ? "admin" : "user",
+        return res.status(400).json({ error: "المستخدم غير موجود" });
+      }
+      
+      if (user.accountStatus === "active") {
+        return res.status(400).json({ error: "الحساب مفعل مسبقاً" });
+      }
+      
+      if (user.activationToken !== data.activationToken) {
+        return res.status(400).json({ error: "رمز التفعيل غير صحيح" });
+      }
+      
+      if (user.activationTokenExpiresAt && new Date() > user.activationTokenExpiresAt) {
+        return res.status(400).json({ error: "رمز التفعيل منتهي الصلاحية" });
+      }
+      
+      // Verify password
+      if (!user.passwordHash) {
+        return res.status(400).json({ error: "خطأ في البيانات" });
+      }
+      
+      const isPasswordValid = await bcrypt.compare(data.password, user.passwordHash);
+      if (!isPasswordValid) {
+        return res.status(400).json({ error: "كلمة المرور غير صحيحة" });
+      }
+      
+      // Activate the account
+      await storage.updateUser(user.id, {
+        accountStatus: "active",
+        activationToken: null,
+        activationTokenExpiresAt: null,
+      });
+      
+      await storage.createAuditLog({
+        userId: user.id,
+        action: "account_activated",
+        details: `تم تفعيل الحساب: ${user.username}`,
+      });
+      
+      // Auto login after activation
+      req.session.userId = user.id;
+      
+      res.json({ success: true, message: "تم تفعيل الحساب بنجاح" });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
+      console.error("Activation error:", error);
+      res.status(500).json({ error: "حدث خطأ أثناء التفعيل" });
+    }
+  });
+
+  // Login
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const data = loginSchema.parse(req.body);
+      
+      const user = await storage.getUserByUsername(data.username);
+      if (!user) {
+        return res.status(400).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
+      }
+      
+      if (!user.passwordHash) {
+        return res.status(400).json({ error: "هذا الحساب يتطلب تسجيل الدخول عبر طريقة أخرى" });
+      }
+      
+      const isPasswordValid = await bcrypt.compare(data.password, user.passwordHash);
+      if (!isPasswordValid) {
+        return res.status(400).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
+      }
+      
+      if (user.accountStatus === "pending") {
+        return res.status(400).json({ 
+          error: "الحساب غير مفعل",
+          needsActivation: true,
+          username: user.username
         });
-        
-        await storage.createAuditLog({
-          userId: user.id,
-          action: "user_created",
-          details: `New user registered via Discord: ${displayName}`,
-        });
-      } else {
-        // Update user info from Discord
-        const displayName = discordUser.global_name || discordUser.username;
-        user = await storage.updateUser(user.id, {
-          username: displayName,
-          avatar: discordUser.avatar ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png` : null,
-        }) || user;
+      }
+      
+      if (user.accountStatus === "disabled") {
+        return res.status(400).json({ error: "هذا الحساب معطل" });
       }
       
       req.session.userId = user.id;
-      res.redirect("/");
+      
+      await storage.createAuditLog({
+        userId: user.id,
+        action: "user_login",
+        details: `تسجيل دخول: ${user.username}`,
+      });
+      
+      res.json({ user });
     } catch (error) {
-      console.error("Discord callback error:", error);
-      res.redirect("/login?error=callback_failed");
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
+      console.error("Login error:", error);
+      res.status(500).json({ error: "حدث خطأ أثناء تسجيل الدخول" });
     }
   });
 

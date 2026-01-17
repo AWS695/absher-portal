@@ -41,7 +41,7 @@ shared/
 ```
 
 ## Features
-1. **Discord OAuth2 Login**: Users authenticate via Discord OAuth2 (no manual username entry)
+1. **Username/Password Authentication**: Users register with Discord username and password, then activate account with token
 2. **Discord Channel Notifications**: New requests sent to Discord with approve/reject buttons
 3. **Services** (7 types):
    - تسجيل المركبة (Vehicle Registration)
@@ -102,8 +102,9 @@ shared/
    - التاريخ (History): Status change timeline
 
 ## API Endpoints
-- `GET /api/auth/discord` - Initiate Discord OAuth2 login (redirects to Discord)
-- `GET /api/auth/discord/callback` - Discord OAuth2 callback (exchanges code for token, creates user session)
+- `POST /api/auth/register` - Register new user (returns activation token)
+- `POST /api/auth/activate` - Activate account with token
+- `POST /api/auth/login` - Login with username/password
 - `GET /api/auth/me` - Get current user from session
 - `POST /api/auth/logout` - Logout (destroy session)
 - `GET /api/users` - Get all users (admin only)
@@ -143,8 +144,8 @@ npm run db:push      # Push schema to database
 - **User**: Can submit service requests only
 
 ## Security Features
-- **Discord OAuth2 authentication**: Users must authenticate via Discord OAuth2 with verified identity
-- **OAuth state parameter**: CSRF protection for OAuth flow using random state verification
+- **Password hashing**: bcrypt with salt for secure password storage
+- **Account activation**: Users must verify with activation token after registration
 - **Session-based authentication**: Server-side sessions stored in PostgreSQL (connect-pg-simple)
 - **httpOnly cookies**: Session cookies are httpOnly with sameSite=lax for CSRF protection
 - **Discord signature verification**: Interaction endpoint verifies Discord signatures using ed25519
@@ -161,8 +162,9 @@ npm run db:push      # Push schema to database
 5. Copy PUBLIC KEY from General Information
 
 ## Recent Updates
-- 2026-01-17: Implemented full Discord OAuth2 authentication (replaced manual username entry)
-- 2026-01-17: Removed discordUsername field from all 7 service forms (user authenticated via Discord)
+- 2026-01-17: Changed to username/password authentication with account activation
+- 2026-01-17: Added registration page with activation token system
+- 2026-01-17: Password hashing with bcrypt for security
 - 2026-01-16: Added Discord channel notifications with approve/reject buttons
 - 2026-01-16: Added Discord signature verification for interactions
 - 2026-01-16: Removed stats cards from homepage (kept in admin dashboard)
