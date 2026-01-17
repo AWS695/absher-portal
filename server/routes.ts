@@ -31,10 +31,6 @@ const updateRoleSchema = z.object({
   role: z.enum(["admin", "reviewer", "user"]),
 });
 
-const loginSchema = z.object({
-  username: z.string().min(2).max(32),
-});
-
 const ADMIN_USERNAMES = [
   "uv.x",
   "omarbinmayed",
