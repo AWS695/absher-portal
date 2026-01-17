@@ -260,15 +260,16 @@ export async function registerRoutes(
         details: `New ${parsed.data.type} request submitted`,
       });
 
-      sendRequestNotification({
-        id: request.id,
-        type: request.type,
-        userId: request.userId,
-        data: request.data,
-        createdAt: request.createdAt || new Date(),
-      }, req.user!.username).catch((err: Error) => {
-        console.error("Failed to send Discord notification:", err);
-      });
+      // Discord notification disabled
+      // sendRequestNotification({
+      //   id: request.id,
+      //   type: request.type,
+      //   userId: request.userId,
+      //   data: request.data,
+      //   createdAt: request.createdAt || new Date(),
+      // }, req.user!.username).catch((err: Error) => {
+      //   console.error("Failed to send Discord notification:", err);
+      // });
 
       res.status(201).json(request);
     } catch (error) {
