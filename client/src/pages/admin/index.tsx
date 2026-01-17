@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Table,
   TableBody,
@@ -49,9 +50,14 @@ import {
   TrendingUp,
   BarChart3,
   PieChart as PieChartIcon,
-  Activity
+  Activity,
+  AlertTriangle,
+  MessageSquare,
+  Send,
+  Filter,
+  Calendar
 } from "lucide-react";
-import type { User, Request, AuditLog } from "@shared/schema";
+import type { User, Request, AuditLog, RequestComment, RequestHistory } from "@shared/schema";
 import { serviceTypes } from "@shared/schema";
 import { format, subDays, startOfDay, eachDayOfInterval } from "date-fns";
 import { ar } from "date-fns/locale";
@@ -87,6 +93,9 @@ export default function AdminDashboard() {
   const [reviewNote, setReviewNote] = useState("");
   const [selectedUserForRole, setSelectedUserForRole] = useState<User | null>(null);
   const [newRole, setNewRole] = useState("");
+  const [auditFilter, setAuditFilter] = useState<string>("all");
+  const [newComment, setNewComment] = useState("");
+  const [activeTab, setActiveTab] = useState("details");
 
   if (!isAdmin) {
     return <Redirect to="/" />;
@@ -112,6 +121,54 @@ export default function AdminDashboard() {
 
   const { data: auditLogs = [], isLoading: logsLoading } = useQuery<AuditLog[]>({
     queryKey: ["/api/audit-logs"],
+  });
+
+  const { data: pendingAlerts = [] } = useQuery<Request[]>({
+    queryKey: ["/api/admin/pending-alerts"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/pending-alerts?hours=24");
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const { data: requestComments = [] } = useQuery<RequestComment[]>({
+    queryKey: ["/api/requests", selectedRequest?.id, "comments"],
+    queryFn: async () => {
+      if (!selectedRequest?.id) return [];
+      const res = await fetch(`/api/requests/${selectedRequest.id}/comments`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedRequest,
+  });
+
+  const { data: requestHistoryData = [] } = useQuery<RequestHistory[]>({
+    queryKey: ["/api/requests", selectedRequest?.id, "history"],
+    queryFn: async () => {
+      if (!selectedRequest?.id) return [];
+      const res = await fetch(`/api/requests/${selectedRequest.id}/history`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedRequest,
+  });
+
+  const addCommentMutation = useMutation({
+    mutationFn: async ({ requestId, content }: { requestId: string; content: string }) => {
+      return apiRequest("POST", `/api/requests/${requestId}/comments`, {
+        content,
+        isInternal: true,
+      });
+    },
+    onSuccess: () => {
+      toast({ title: "تم إضافة التعليق" });
+      queryClient.invalidateQueries({ queryKey: ["/api/requests", selectedRequest?.id, "comments"] });
+      setNewComment("");
+    },
+    onError: () => {
+      toast({ title: "فشل في إضافة التعليق", variant: "destructive" });
+    },
   });
 
   const updateRequestMutation = useMutation({
@@ -473,11 +530,51 @@ export default function AdminDashboard() {
           </Card>
         </div>
 
+        {/* Pending Alerts Section */}
+        {pendingAlerts.length > 0 && (
+          <Card className="border-yellow-500/50 bg-yellow-50/50 dark:bg-yellow-900/10">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-yellow-600" />
+                <CardTitle className="text-lg text-yellow-700 dark:text-yellow-400">
+                  تنبيه: طلبات معلقة لأكثر من 24 ساعة
+                </CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-2">
+                {pendingAlerts.slice(0, 5).map((req) => (
+                  <Button
+                    key={req.id}
+                    variant="outline"
+                    size="sm"
+                    className="border-yellow-500/50 text-yellow-700 hover:bg-yellow-100 dark:text-yellow-400"
+                    onClick={() => setSelectedRequest(req)}
+                  >
+                    <Clock className="ml-2 h-3 w-3" />
+                    {getServiceTitle(req.type)} - {req.id.slice(0, 6)}
+                  </Button>
+                ))}
+                {pendingAlerts.length > 5 && (
+                  <Badge variant="secondary" className="bg-yellow-200 text-yellow-800">
+                    +{pendingAlerts.length - 5} طلبات أخرى
+                  </Badge>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Tabs defaultValue="requests" className="space-y-4">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="requests" data-testid="tab-requests">
               <FileText className="ml-2 h-4 w-4" />
               الطلبات
+              {pendingAlerts.length > 0 && (
+                <Badge variant="destructive" className="mr-2 h-5 min-w-5 p-0 flex items-center justify-center text-[10px]">
+                  {pendingAlerts.length}
+                </Badge>
+              )}
             </TabsTrigger>
             <TabsTrigger value="users" data-testid="tab-users">
               <Users className="ml-2 h-4 w-4" />
@@ -628,8 +725,29 @@ export default function AdminDashboard() {
           <TabsContent value="audit">
             <Card>
               <CardHeader>
-                <CardTitle>سجل التدقيق</CardTitle>
-                <CardDescription>تتبع جميع التغييرات والإجراءات</CardDescription>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div>
+                    <CardTitle>سجل التدقيق</CardTitle>
+                    <CardDescription>تتبع جميع التغييرات والإجراءات</CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Filter className="h-4 w-4 text-muted-foreground" />
+                    <Select value={auditFilter} onValueChange={setAuditFilter}>
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="فلترة حسب الإجراء" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">جميع الإجراءات</SelectItem>
+                        <SelectItem value="user_created">تسجيل مستخدم</SelectItem>
+                        <SelectItem value="request_created">إنشاء طلب</SelectItem>
+                        <SelectItem value="request_approved">موافقة على طلب</SelectItem>
+                        <SelectItem value="request_rejected">رفض طلب</SelectItem>
+                        <SelectItem value="role_updated">تحديث صلاحية</SelectItem>
+                        <SelectItem value="comment_added">إضافة تعليق</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 {logsLoading ? (
@@ -643,32 +761,60 @@ export default function AdminDashboard() {
                     لا توجد سجلات
                   </div>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>التاريخ</TableHead>
-                        <TableHead>المستخدم</TableHead>
-                        <TableHead>الإجراء</TableHead>
-                        <TableHead>التفاصيل</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {auditLogs.map((log) => (
-                        <TableRow key={log.id}>
-                          <TableCell>
-                            {log.createdAt
-                              ? format(new Date(log.createdAt), "dd MMM yyyy HH:mm", { locale: ar })
-                              : "-"}
-                          </TableCell>
-                          <TableCell>{log.userId}</TableCell>
-                          <TableCell>{log.action}</TableCell>
-                          <TableCell className="max-w-xs truncate">
-                            {log.details || "-"}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  <div className="space-y-4">
+                    <div className="relative border-r-2 border-primary/20 pr-6">
+                      {auditLogs
+                        .filter(log => auditFilter === "all" || log.action === auditFilter)
+                        .slice(0, 20)
+                        .map((log, index) => {
+                          const actionColors: Record<string, string> = {
+                            user_created: "bg-blue-500",
+                            request_created: "bg-green-500",
+                            request_approved: "bg-emerald-500",
+                            request_rejected: "bg-red-500",
+                            role_updated: "bg-purple-500",
+                            comment_added: "bg-orange-500",
+                          };
+                          const bgColor = actionColors[log.action] || "bg-gray-500";
+                          const actionLabels: Record<string, string> = {
+                            user_created: "تسجيل مستخدم جديد",
+                            request_created: "إنشاء طلب جديد",
+                            request_approved: "موافقة على طلب",
+                            request_rejected: "رفض طلب",
+                            role_updated: "تحديث صلاحية",
+                            comment_added: "إضافة تعليق",
+                            appointment_created: "حجز موعد",
+                            appointment_cancelled: "إلغاء موعد",
+                          };
+                          
+                          return (
+                            <div key={log.id} className="relative pb-6 last:pb-0">
+                              <div className={`absolute right-[-13px] top-0 h-4 w-4 rounded-full ${bgColor} border-2 border-background`} />
+                              <div className="rounded-lg bg-muted/50 p-4">
+                                <div className="flex items-start justify-between gap-4">
+                                  <div>
+                                    <p className="font-medium">
+                                      {actionLabels[log.action] || log.action}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground mt-1">
+                                      {log.details || "-"}
+                                    </p>
+                                  </div>
+                                  <div className="text-left text-xs text-muted-foreground whitespace-nowrap">
+                                    {log.createdAt && format(new Date(log.createdAt), "dd MMM HH:mm", { locale: ar })}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                    {auditLogs.filter(log => auditFilter === "all" || log.action === auditFilter).length > 20 && (
+                      <p className="text-center text-sm text-muted-foreground">
+                        عرض أول 20 سجل من {auditLogs.filter(log => auditFilter === "all" || log.action === auditFilter).length}
+                      </p>
+                    )}
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -676,8 +822,8 @@ export default function AdminDashboard() {
         </Tabs>
       </div>
 
-      <Dialog open={!!selectedRequest} onOpenChange={() => setSelectedRequest(null)}>
-        <DialogContent className="max-w-2xl">
+      <Dialog open={!!selectedRequest} onOpenChange={() => { setSelectedRequest(null); setActiveTab("details"); }}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle>تفاصيل الطلب</DialogTitle>
             <DialogDescription>
@@ -685,84 +831,200 @@ export default function AdminDashboard() {
             </DialogDescription>
           </DialogHeader>
           {selectedRequest && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-muted-foreground">رقم الطلب</p>
-                  <p className="font-mono">{selectedRequest.id}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">الحالة</p>
-                  <div className="mt-1">{getStatusBadge(selectedRequest.status)}</div>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">تاريخ التقديم</p>
-                  <p>
-                    {selectedRequest.createdAt
-                      ? format(new Date(selectedRequest.createdAt), "dd MMMM yyyy", { locale: ar })
-                      : "-"}
-                  </p>
-                </div>
-              </div>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="details">
+                  <FileText className="ml-2 h-4 w-4" />
+                  التفاصيل
+                </TabsTrigger>
+                <TabsTrigger value="comments">
+                  <MessageSquare className="ml-2 h-4 w-4" />
+                  التعليقات
+                  {requestComments.length > 0 && (
+                    <Badge variant="secondary" className="mr-1 h-5 min-w-5 p-0 flex items-center justify-center text-[10px]">
+                      {requestComments.length}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="history">
+                  <History className="ml-2 h-4 w-4" />
+                  التاريخ
+                </TabsTrigger>
+              </TabsList>
 
-              <div>
-                <p className="mb-2 text-sm text-muted-foreground">بيانات الطلب</p>
-                <pre className="rounded-lg bg-muted p-4 text-sm overflow-auto max-h-48" dir="ltr">
-                  {JSON.stringify(JSON.parse(selectedRequest.data), null, 2)}
-                </pre>
-              </div>
-
-              {selectedRequest.status === "pending" && (
-                <div className="space-y-4 border-t pt-4">
-                  <Textarea
-                    placeholder="ملاحظات المراجعة (اختياري)"
-                    value={reviewNote}
-                    onChange={(e) => setReviewNote(e.target.value)}
-                    data-testid="input-review-note"
-                  />
-                  <div className="flex gap-2">
-                    <Button
-                      className="flex-1 bg-green-600 hover:bg-green-700"
-                      onClick={() =>
-                        updateRequestMutation.mutate({
-                          id: selectedRequest.id,
-                          status: "approved",
-                          note: reviewNote,
-                        })
-                      }
-                      disabled={updateRequestMutation.isPending}
-                      data-testid="button-approve"
-                    >
-                      <Check className="ml-2 h-4 w-4" />
-                      موافقة
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      className="flex-1"
-                      onClick={() =>
-                        updateRequestMutation.mutate({
-                          id: selectedRequest.id,
-                          status: "rejected",
-                          note: reviewNote,
-                        })
-                      }
-                      disabled={updateRequestMutation.isPending}
-                      data-testid="button-reject"
-                    >
-                      <X className="ml-2 h-4 w-4" />
-                      رفض
-                    </Button>
+              <TabsContent value="details" className="flex-1 overflow-auto mt-4">
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">رقم الطلب</p>
+                      <p className="font-mono">{selectedRequest.id}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">الحالة</p>
+                      <div className="mt-1">{getStatusBadge(selectedRequest.status)}</div>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">تاريخ التقديم</p>
+                      <p>
+                        {selectedRequest.createdAt
+                          ? format(new Date(selectedRequest.createdAt), "dd MMMM yyyy HH:mm", { locale: ar })
+                          : "-"}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
 
-              {selectedRequest.reviewNote && (
-                <div className="border-t pt-4">
-                  <p className="text-sm text-muted-foreground">ملاحظات المراجعة</p>
-                  <p className="mt-1">{selectedRequest.reviewNote}</p>
+                  <div>
+                    <p className="mb-2 text-sm text-muted-foreground">بيانات الطلب</p>
+                    <pre className="rounded-lg bg-muted p-4 text-sm overflow-auto max-h-48" dir="ltr">
+                      {JSON.stringify(JSON.parse(selectedRequest.data), null, 2)}
+                    </pre>
+                  </div>
+
+                  {selectedRequest.status === "pending" && (
+                    <div className="space-y-4 border-t pt-4">
+                      <Textarea
+                        placeholder="ملاحظات المراجعة (اختياري)"
+                        value={reviewNote}
+                        onChange={(e) => setReviewNote(e.target.value)}
+                        data-testid="input-review-note"
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          className="flex-1 bg-green-600 hover:bg-green-700"
+                          onClick={() =>
+                            updateRequestMutation.mutate({
+                              id: selectedRequest.id,
+                              status: "approved",
+                              note: reviewNote,
+                            })
+                          }
+                          disabled={updateRequestMutation.isPending}
+                          data-testid="button-approve"
+                        >
+                          <Check className="ml-2 h-4 w-4" />
+                          موافقة
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          className="flex-1"
+                          onClick={() =>
+                            updateRequestMutation.mutate({
+                              id: selectedRequest.id,
+                              status: "rejected",
+                              note: reviewNote,
+                            })
+                          }
+                          disabled={updateRequestMutation.isPending}
+                          data-testid="button-reject"
+                        >
+                          <X className="ml-2 h-4 w-4" />
+                          رفض
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedRequest.reviewNote && (
+                    <div className="border-t pt-4">
+                      <p className="text-sm text-muted-foreground">ملاحظات المراجعة</p>
+                      <p className="mt-1">{selectedRequest.reviewNote}</p>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </TabsContent>
+
+              <TabsContent value="comments" className="flex-1 overflow-hidden mt-4 flex flex-col">
+                <ScrollArea className="flex-1 -mx-2 px-2">
+                  {requestComments.length === 0 ? (
+                    <div className="py-8 text-center text-muted-foreground">
+                      <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                      <p>لا توجد تعليقات بعد</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {requestComments.map((comment) => (
+                        <div key={comment.id} className="rounded-lg bg-muted/50 p-3">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <Avatar className="h-6 w-6">
+                                <AvatarFallback className="text-xs">م</AvatarFallback>
+                              </Avatar>
+                              <span className="text-sm font-medium">مراجع</span>
+                              {comment.isInternal === "true" && (
+                                <Badge variant="secondary" className="text-[10px]">داخلي</Badge>
+                              )}
+                            </div>
+                            <span className="text-xs text-muted-foreground">
+                              {comment.createdAt && format(new Date(comment.createdAt), "dd MMM HH:mm", { locale: ar })}
+                            </span>
+                          </div>
+                          <p className="text-sm">{comment.content}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+                <div className="flex gap-2 mt-4 pt-4 border-t">
+                  <Input
+                    placeholder="أضف تعليقاً..."
+                    value={newComment}
+                    onChange={(e) => setNewComment(e.target.value)}
+                    className="flex-1"
+                    data-testid="input-new-comment"
+                  />
+                  <Button
+                    size="icon"
+                    onClick={() => {
+                      if (newComment.trim() && selectedRequest) {
+                        addCommentMutation.mutate({
+                          requestId: selectedRequest.id,
+                          content: newComment.trim(),
+                        });
+                      }
+                    }}
+                    disabled={!newComment.trim() || addCommentMutation.isPending}
+                    data-testid="button-send-comment"
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="history" className="flex-1 overflow-auto mt-4">
+                {requestHistoryData.length === 0 ? (
+                  <div className="py-8 text-center text-muted-foreground">
+                    <History className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                    <p>لا يوجد سجل تغييرات</p>
+                  </div>
+                ) : (
+                  <div className="relative border-r-2 border-primary/20 pr-6">
+                    {requestHistoryData.map((history) => (
+                      <div key={history.id} className="relative pb-4 last:pb-0">
+                        <div className="absolute right-[-13px] top-0 h-4 w-4 rounded-full bg-primary border-2 border-background" />
+                        <div className="rounded-lg bg-muted/50 p-3">
+                          <div className="flex items-center justify-between">
+                            <p className="font-medium text-sm">{history.action}</p>
+                            <span className="text-xs text-muted-foreground">
+                              {history.createdAt && format(new Date(history.createdAt), "dd MMM HH:mm", { locale: ar })}
+                            </span>
+                          </div>
+                          {history.previousStatus && history.newStatus && (
+                            <div className="flex items-center gap-2 mt-2">
+                              <Badge variant="outline" className="text-xs">{history.previousStatus}</Badge>
+                              <span className="text-muted-foreground">←</span>
+                              <Badge variant="outline" className="text-xs">{history.newStatus}</Badge>
+                            </div>
+                          )}
+                          {history.details && (
+                            <p className="text-sm text-muted-foreground mt-1">{history.details}</p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
           )}
         </DialogContent>
       </Dialog>

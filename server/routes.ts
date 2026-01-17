@@ -421,5 +421,95 @@ export async function registerRoutes(
     }
   });
 
+  // Request Comments routes - Only reviewers/admins can view internal comments
+  app.get("/api/requests/:id/comments", requireAuth, requireReviewer, async (req, res) => {
+    try {
+      const request = await storage.getRequest(req.params.id);
+      if (!request) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+      
+      const comments = await storage.getRequestComments(req.params.id);
+      res.json(comments);
+    } catch (error) {
+      console.error("Get comments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/requests/:id/comments", requireAuth, requireReviewer, async (req, res) => {
+    try {
+      const { content, isInternal } = req.body;
+      
+      if (!content) {
+        return res.status(400).json({ error: "Content is required" });
+      }
+
+      const comment = await storage.createRequestComment({
+        requestId: req.params.id,
+        userId: req.user!.id,
+        content,
+        isInternal: isInternal ? "true" : "false",
+      });
+
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "comment_added",
+        targetId: req.params.id,
+        details: `Comment added to request`,
+      });
+
+      res.status(201).json(comment);
+    } catch (error) {
+      console.error("Create comment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Request History routes - Only reviewers/admins can view internal history
+  app.get("/api/requests/:id/history", requireAuth, requireReviewer, async (req, res) => {
+    try {
+      const request = await storage.getRequest(req.params.id);
+      if (!request) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+      
+      const history = await storage.getRequestHistory(req.params.id);
+      res.json(history);
+    } catch (error) {
+      console.error("Get request history error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Filtered Audit Logs
+  app.get("/api/audit-logs/filter", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const { action, userId, startDate, endDate } = req.query;
+      const logs = await storage.getAuditLogsFiltered({
+        action: action as string | undefined,
+        userId: userId as string | undefined,
+        startDate: startDate ? new Date(startDate as string) : undefined,
+        endDate: endDate ? new Date(endDate as string) : undefined,
+      });
+      res.json(logs);
+    } catch (error) {
+      console.error("Get filtered audit logs error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Pending Requests Alerts (requests older than X hours)
+  app.get("/api/admin/pending-alerts", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const hours = parseInt(req.query.hours as string) || 24;
+      const pendingRequests = await storage.getPendingRequestsOlderThan(hours);
+      res.json(pendingRequests);
+    } catch (error) {
+      console.error("Get pending alerts error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   return httpServer;
 }

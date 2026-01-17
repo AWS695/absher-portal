@@ -56,10 +56,32 @@ export const appointments = pgTable("appointments", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const requestComments = pgTable("request_comments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  requestId: varchar("request_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  content: text("content").notNull(),
+  isInternal: text("is_internal").notNull().default("true"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const requestHistory = pgTable("request_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  requestId: varchar("request_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  action: text("action").notNull(),
+  previousStatus: text("previous_status"),
+  newStatus: text("new_status"),
+  details: text("details"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true });
 export const insertRequestSchema = createInsertSchema(requests).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
 export const insertAppointmentSchema = createInsertSchema(appointments).omit({ id: true, createdAt: true });
+export const insertRequestCommentSchema = createInsertSchema(requestComments).omit({ id: true, createdAt: true });
+export const insertRequestHistorySchema = createInsertSchema(requestHistory).omit({ id: true, createdAt: true });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -69,6 +91,10 @@ export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAppointment = z.infer<typeof insertAppointmentSchema>;
 export type Appointment = typeof appointments.$inferSelect;
+export type InsertRequestComment = z.infer<typeof insertRequestCommentSchema>;
+export type RequestComment = typeof requestComments.$inferSelect;
+export type InsertRequestHistory = z.infer<typeof insertRequestHistorySchema>;
+export type RequestHistory = typeof requestHistory.$inferSelect;
 
 const discordUsernameField = z.string().min(2, "يوزر الديسكورد مطلوب").max(32, "يوزر الديسكورد طويل جداً");
 

@@ -81,6 +81,26 @@ shared/
    - Cancel appointments
    - View upcoming and past appointments
 
+## Enhanced Admin Features (2026-01-17)
+1. **Pending Alerts System**: Yellow warning card showing requests older than 24 hours
+   - Quick action buttons to open each pending request
+   - Badge counter on Requests tab showing pending count
+2. **Enhanced Audit Log**: Timeline-style display with color-coded entries
+   - Filter dropdown by action type (user_created, request_created, approved, rejected, role_updated, comment_added)
+   - Shows last 20 entries with detailed view
+3. **Request Comments System**: Internal notes/comments on requests
+   - Add comments (reviewer/admin only)
+   - View all comments with timestamps
+   - Marked as internal notes
+4. **Request History Timeline**: Track all status changes
+   - Visual timeline with status transitions
+   - Shows previous → new status
+   - Timestamps for each change
+5. **Tabbed Request Dialog**: 3-tab interface for request details
+   - التفاصيل (Details): Request info and approval buttons
+   - التعليقات (Comments): Internal comments section
+   - التاريخ (History): Status change timeline
+
 ## API Endpoints
 - `POST /api/auth/login` - Login with Discord username
 - `GET /api/auth/me` - Get current user from session
@@ -89,9 +109,14 @@ shared/
 - `PATCH /api/users/:id/role` - Update user role (admin only)
 - `GET/POST /api/requests` - Request CRUD
 - `PATCH /api/requests/:id` - Update request status (reviewer/admin)
+- `GET /api/requests/:id/comments` - Get request comments
+- `POST /api/requests/:id/comments` - Add comment to request (reviewer/admin)
+- `GET /api/requests/:id/history` - Get request history
 - `POST /api/discord/interactions` - Discord button interactions
 - `GET /api/admin/stats` - Dashboard statistics
+- `GET /api/admin/pending-alerts` - Get pending requests older than X hours
 - `GET /api/audit-logs` - Audit trail
+- `GET /api/audit-logs/filter` - Filtered audit logs by action/user/date
 - `GET /api/appointments` - Get user's appointments
 - `GET /api/appointments/available/:date` - Get available time slots for a date
 - `POST /api/appointments` - Create new appointment
