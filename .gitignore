@@ -3,6 +3,7 @@ dist
 .DS_Store
 server/public
 uploads
+.local/
 vite.config.ts.*
 *.tar.gz
 .env
