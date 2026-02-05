@@ -13,6 +13,8 @@ import ServiceFormPage from "@/pages/service-form";
 import RequestTrackerPage from "@/pages/request-tracker";
 import AdminDashboard from "@/pages/admin";
 import AppointmentsPage from "@/pages/appointments";
+import WalletPage from "@/pages/wallet";
+import WalletSharePage from "@/pages/wallet-share";
 import { ChatAssistant } from "@/components/chat-assistant";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -42,6 +44,8 @@ function Router() {
       <Route path="/service/:serviceId" component={() => <ProtectedRoute component={ServiceFormPage} />} />
       <Route path="/request/:requestId" component={() => <ProtectedRoute component={RequestTrackerPage} />} />
       <Route path="/appointments" component={() => <ProtectedRoute component={AppointmentsPage} />} />
+      <Route path="/wallet" component={() => <ProtectedRoute component={WalletPage} />} />
+      <Route path="/wallet/share/:token" component={WalletSharePage} />
       <Route path="/admin" component={() => <ProtectedRoute component={AdminDashboard} />} />
       <Route component={NotFound} />
     </Switch>

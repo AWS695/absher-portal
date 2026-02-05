@@ -58,6 +58,56 @@ import {
   Calendar
 } from "lucide-react";
 import type { User, Request, AuditLog, RequestComment, RequestHistory } from "@shared/schema";
+
+const FIELD_LABELS: Record<string, string> = {
+  fullName: "الاسم الكامل",
+  birthDate: "تاريخ الميلاد",
+  birthPlace: "مكان الميلاد",
+  currentIdNumber: "رقم الهوية الحالي",
+  requestType: "نوع الطلب",
+  nationalId: "رقم الهوية",
+  vehicleType: "نوع المركبة",
+  vehicleModel: "موديل المركبة",
+  vehicleYear: "سنة الصنع",
+  chassisNumber: "رقم الهيكل",
+  vehicleNumber: "رقم المركبة",
+  newOwnerName: "اسم المالك الجديد",
+  newOwnerNationalId: "هوية المالك الجديد",
+  violationNumber: "رقم المخالفة",
+  violationType: "نوع المخالفة",
+  amount: "المبلغ",
+  applicantName: "اسم المتقدم",
+  licenseType: "نوع الرخصة",
+  suspensionType: "نوع الإيقاف",
+  suspensionReason: "سبب الإيقاف",
+  requestReason: "سبب الطلب",
+  documents: "المستندات",
+};
+
+const REQUEST_TYPE_LABELS: Record<string, string> = {
+  new: "إصدار جديد",
+  renewal: "تجديد",
+  replacement: "بدل فاقد/تالف",
+};
+
+const LICENSE_TYPE_LABELS: Record<string, string> = {
+  private: "خاصة",
+  commercial: "تجارية",
+};
+
+function formatValue(key: string, value: unknown): string {
+  if (value == null) return "-";
+  if (key === "requestType" && typeof value === "string") {
+    return REQUEST_TYPE_LABELS[value] || value;
+  }
+  if (key === "licenseType" && typeof value === "string") {
+    return LICENSE_TYPE_LABELS[value] || value;
+  }
+  if (Array.isArray(value)) {
+    return value.join("، ");
+  }
+  return String(value);
+}
 import { serviceTypes } from "@shared/schema";
 import { format, subDays, startOfDay, eachDayOfInterval } from "date-fns";
 import { ar } from "date-fns/locale";
@@ -959,9 +1009,32 @@ export default function AdminDashboard() {
 
                   <div>
                     <p className="mb-2 text-sm text-muted-foreground">بيانات الطلب</p>
-                    <pre className="rounded-lg bg-muted p-4 text-sm overflow-auto max-h-48" dir="ltr">
-                      {JSON.stringify(JSON.parse(selectedRequest.data), null, 2)}
-                    </pre>
+                    <div className="rounded-lg border bg-muted/30 p-4">
+                      {(() => {
+                        let data: Record<string, unknown> = {};
+                        try {
+                          data = JSON.parse(selectedRequest.data || "{}");
+                        } catch {
+                          data = {};
+                        }
+                        const entries = Object.entries(data);
+                        if (entries.length === 0) {
+                          return <p className="text-sm text-muted-foreground">لا توجد بيانات إضافية.</p>;
+                        }
+                        return (
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {entries.map(([key, value]) => (
+                              <div key={key} className="rounded-md bg-background p-3">
+                                <p className="text-xs text-muted-foreground">{FIELD_LABELS[key] || key}</p>
+                                <p className="mt-1 font-medium break-words" dir="auto">
+                                  {formatValue(key, value)}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
+                    </div>
                   </div>
 
                   {selectedRequest.status === "pending" && (

@@ -1,4 +1,4 @@
-const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN;
+﻿const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN;
 const DISCORD_CHANNEL_ID = process.env.DISCORD_CHANNEL_ID;
 
 interface RequestData {
@@ -11,10 +11,10 @@ interface RequestData {
 }
 
 const REQUEST_TYPE_NAMES: Record<string, string> = {
-  vehicle_transfer: "نقل ملكية مركبة",
-  remove_reservation: "طلب إزالة حجز",
-  driving_license: "طلب رخصة قيادة",
-  violation_certificate: "شهادة المخالفات",
+  vehicle_transfer: "��� ����� �����",
+  remove_reservation: "��� ����� ���",
+  driving_license: "��� ���� �����",
+  violation_certificate: "����� ���������",
 };
 
 export async function sendRequestNotification(request: RequestData, username: string): Promise<string | null> {
@@ -28,16 +28,16 @@ export async function sendRequestNotification(request: RequestData, username: st
     const typeName = REQUEST_TYPE_NAMES[request.type] || request.type;
     
     const embed = {
-      title: `طلب جديد: ${typeName}`,
+      title: `��� ����: ${typeName}`,
       color: 0x2ecc71,
       fields: [
-        { name: "رقم الطلب", value: request.id, inline: true },
-        { name: "مقدم الطلب", value: username, inline: true },
-        { name: "نوع الطلب", value: typeName, inline: true },
-        { name: "تفاصيل الطلب", value: formatRequestData(parsedData), inline: false },
+        { name: "��� �����", value: request.id, inline: true },
+        { name: "���� �����", value: username, inline: true },
+        { name: "��� �����", value: typeName, inline: true },
+        { name: "������ �����", value: formatRequestData(parsedData), inline: false },
       ],
       timestamp: new Date().toISOString(),
-      footer: { text: "منصة أبشر" },
+      footer: { text: "���� ����" },
     };
 
     const components = [
@@ -47,16 +47,16 @@ export async function sendRequestNotification(request: RequestData, username: st
           {
             type: 2,
             style: 3,
-            label: "قبول الطلب",
+            label: "���� �����",
             custom_id: `approve_${request.id}`,
-            emoji: { name: "✅" },
+            emoji: { name: "?" },
           },
           {
             type: 2,
             style: 4,
-            label: "رفض الطلب",
+            label: "��� �����",
             custom_id: `reject_${request.id}`,
-            emoji: { name: "❌" },
+            emoji: { name: "?" },
           },
         ],
       },
@@ -92,15 +92,15 @@ function formatRequestData(data: Record<string, unknown>): string {
   const lines: string[] = [];
   
   const fieldNames: Record<string, string> = {
-    nationalId: "رقم الهوية",
-    vehicleNumber: "رقم المركبة",
-    newOwnerName: "اسم المالك الجديد",
-    reservationNumber: "رقم الحجز",
-    reason: "السبب",
-    dateOfBirth: "تاريخ الميلاد",
-    licenseType: "نوع الرخصة",
-    address: "العنوان",
-    violationType: "نوع المخالفة",
+    nationalId: "��� ������",
+    vehicleNumber: "��� �������",
+    newOwnerName: "��� ������ ������",
+    reservationNumber: "��� �����",
+    reason: "�����",
+    dateOfBirth: "����� �������",
+    licenseType: "��� ������",
+    address: "�������",
+    violationType: "��� ��������",
   };
 
   for (const [key, value] of Object.entries(data)) {
@@ -109,14 +109,14 @@ function formatRequestData(data: Record<string, unknown>): string {
     lines.push(`**${label}:** ${value}`);
   }
 
-  return lines.join("\n") || "لا توجد تفاصيل";
+  return lines.join("") || "�� ���� ������";
 }
 
 export async function updateRequestMessage(messageId: string, status: "approved" | "rejected", reviewerName: string): Promise<void> {
   if (!DISCORD_BOT_TOKEN || !DISCORD_CHANNEL_ID) return;
 
   try {
-    const statusText = status === "approved" ? "✅ تمت الموافقة" : "❌ تم الرفض";
+    const statusText = status === "approved" ? "? ��� ��������" : "? �� �����";
     const color = status === "approved" ? 0x2ecc71 : 0xe74c3c;
 
     await fetch(`https://discord.com/api/v10/channels/${DISCORD_CHANNEL_ID}/messages/${messageId}`, {
@@ -128,7 +128,7 @@ export async function updateRequestMessage(messageId: string, status: "approved"
       body: JSON.stringify({
         embeds: [{
           title: statusText,
-          description: `تمت المراجعة بواسطة: ${reviewerName}`,
+          description: `��� �������� ������: ${reviewerName}`,
           color,
           timestamp: new Date().toISOString(),
         }],
@@ -146,23 +146,23 @@ export async function sendLoginNotification(username: string, method: "discord" 
   }
 
   try {
-    const methodText = method === "discord" ? "Discord OAuth" : "اسم المستخدم وكلمة المرور";
+    const methodText = method === "discord" ? "Discord OAuth" : "��� �������� ����� ������";
     const now = new Date();
     const timeStr = now.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" });
     const dateStr = now.toLocaleDateString("ar-SA");
     
     const embed = {
-      title: "🔐 تسجيل دخول جديد",
+      title: "?? ����� ���� ����",
       color: 0x5865F2,
       thumbnail: avatar ? { url: avatar } : undefined,
       fields: [
-        { name: "👤 المستخدم", value: username, inline: true },
-        { name: "🔑 طريقة الدخول", value: methodText, inline: true },
-        { name: "🕐 الوقت", value: timeStr, inline: true },
-        { name: "📅 التاريخ", value: dateStr, inline: true },
+        { name: "?? ��������", value: username, inline: true },
+        { name: "?? ����� ������", value: methodText, inline: true },
+        { name: "?? �����", value: timeStr, inline: true },
+        { name: "?? �������", value: dateStr, inline: true },
       ],
       timestamp: new Date().toISOString(),
-      footer: { text: "منصة أبشر - سجل الدخول" },
+      footer: { text: "���� ���� - ��� ������" },
     };
 
     await fetch(`https://discord.com/api/v10/channels/${DISCORD_CHANNEL_ID}/messages`, {
@@ -199,7 +199,7 @@ export async function handleInteraction(interaction: any): Promise<{ type: numbe
         return {
           type: 4,
           data: {
-            content: "ليس لديك صلاحية لمراجعة الطلبات",
+            content: "��� ���� ������ ������� �������",
             flags: 64,
           },
         };
@@ -210,7 +210,7 @@ export async function handleInteraction(interaction: any): Promise<{ type: numbe
         return {
           type: 4,
           data: {
-            content: "الطلب غير موجود",
+            content: "����� ��� �����",
             flags: 64,
           },
         };
@@ -220,7 +220,7 @@ export async function handleInteraction(interaction: any): Promise<{ type: numbe
         return {
           type: 4,
           data: {
-            content: `هذا الطلب تمت مراجعته مسبقاً: ${request.status === "approved" ? "موافق" : "مرفوض"}`,
+            content: `��� ����� ��� ������� ������: ${request.status === "approved" ? "�����" : "�����"}`,
             flags: 64,
           },
         };
@@ -229,7 +229,15 @@ export async function handleInteraction(interaction: any): Promise<{ type: numbe
       await storage.updateRequest(requestId, {
         status,
         reviewedBy: reviewer.id,
-        reviewNote: `تمت المراجعة عبر Discord بواسطة ${discordUsername}`,
+        reviewNote: `��� �������� ��� Discord ������ ${discordUsername}`,
+      });
+      await storage.createRequestHistory({
+        requestId,
+        userId: reviewer.id,
+        action: `request_${status}`,
+        previousStatus: request.status,
+        newStatus: status,
+        details: `Request ${status} via Discord by ${discordUsername}`,
       });
 
       await storage.createAuditLog({
@@ -238,15 +246,52 @@ export async function handleInteraction(interaction: any): Promise<{ type: numbe
         targetId: requestId,
         details: `Request ${status} via Discord by ${discordUsername}`,
       });
+      if (status === "approved" && (request.type === "id_card_request" || request.type === "driving_license")) {
+        const existingCard = await storage.getDigitalIdCardByUserAndType(request.userId, request.type);
+        if (!existingCard) {
+          let parsedData: Record<string, string> = {};
+          try {
+            parsedData = JSON.parse(request.data || "{}");
+          } catch {
+            parsedData = {};
+          }
+          const attachments = await storage.getRequestAttachments(request.id);
+          const photoAttachment = attachments.find((item) => item.documentType === "id_photo");
 
-      const statusText = status === "approved" ? "تمت الموافقة على" : "تم رفض";
+          const fullName =
+            parsedData.fullName ||
+            parsedData.applicantName ||
+            discordUsername ||
+            "??????";
+          const idNumber =
+            parsedData.currentIdNumber ||
+            parsedData.nationalId ||
+            "??? ?????";
+          const issueDate = new Date();
+          const expiresAt = new Date(issueDate);
+          expiresAt.setFullYear(expiresAt.getFullYear() + (request.type === "driving_license" ? 10 : 5));
+
+          await storage.createDigitalIdCard({
+            userId: request.userId,
+            type: request.type,
+            fullName,
+            idNumber,
+            photoAttachmentId: photoAttachment?.id,
+            issueDate,
+            expiresAt,
+            status: "active",
+          });
+        }
+      }
+
+      const statusText = status === "approved" ? "��� �������� ���" : "�� ���";
       
       return {
         type: 7,
         data: {
           embeds: [{
-            title: status === "approved" ? "✅ تمت الموافقة" : "❌ تم الرفض",
-            description: `${statusText} الطلب بواسطة ${discordUsername}`,
+            title: status === "approved" ? "? ��� ��������" : "? �� �����",
+            description: `${statusText} ����� ������ ${discordUsername}`,
             color: status === "approved" ? 0x2ecc71 : 0xe74c3c,
             timestamp: new Date().toISOString(),
           }],
@@ -258,3 +303,9 @@ export async function handleInteraction(interaction: any): Promise<{ type: numbe
 
   return { type: 1 };
 }
+
+
+
+
+
+

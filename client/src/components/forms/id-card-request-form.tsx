@@ -1,3 +1,4 @@
+﻿import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ import { Loader2 } from "lucide-react";
 export function IdCardRequestForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
 
   const form = useForm<IdCardRequestData>({
     resolver: zodResolver(idCardRequestSchema),
@@ -41,10 +43,29 @@ export function IdCardRequestForm() {
 
   const mutation = useMutation({
     mutationFn: async (data: IdCardRequestData) => {
-      return apiRequest("POST", "/api/requests", {
+      if (!photoFile) {
+        throw new Error("PHOTO_REQUIRED");
+      }
+
+      const requestRes = await apiRequest("POST", "/api/requests", {
         type: "id_card_request",
         data: JSON.stringify(data),
       });
+      const request = await requestRes.json();
+
+      const formData = new FormData();
+      formData.append("files", photoFile);
+      formData.append("documentType", "id_photo");
+
+      const uploadRes = await fetch(`/api/requests/${request.id}/attachments`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!uploadRes.ok) {
+        throw new Error("PHOTO_UPLOAD_FAILED");
+      }
+      return request;
     },
     onSuccess: () => {
       toast({
@@ -54,7 +75,23 @@ export function IdCardRequestForm() {
       queryClient.invalidateQueries({ queryKey: ["/api/requests"] });
       setLocation("/");
     },
-    onError: () => {
+    onError: (error: Error) => {
+      if (error.message === "PHOTO_REQUIRED") {
+        toast({
+          title: "الصورة مطلوبة",
+          description: "يرجى إرفاق صورة شخصية واضحة لإصدار الهوية",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (error.message === "PHOTO_UPLOAD_FAILED") {
+        toast({
+          title: "فشل رفع الصورة",
+          description: "تم إنشاء الطلب لكن تعذر رفع الصورة، حاول مرة أخرى",
+          variant: "destructive",
+        });
+        return;
+      }
       toast({
         title: "حدث خطأ",
         description: "فشل في إرسال الطلب، يرجى المحاولة مرة أخرى",
@@ -167,6 +204,25 @@ export function IdCardRequestForm() {
           )}
         />
 
+        <div className="space-y-2">
+          <FormLabel>الصورة الشخصية (مطلوبة)</FormLabel>
+          <div className="rounded-lg border-2 border-dashed p-4 text-center">
+            <p className="text-sm text-muted-foreground">ارفع صورة واضحة بخلفية بيضاء (JPG/PNG)</p>
+            <Input
+              type="file"
+              accept=".jpg,.jpeg,.png"
+              className="mt-2"
+              onChange={(e) => {
+                const file = e.target.files?.[0] || null;
+                setPhotoFile(file);
+              }}
+              data-testid="input-photo"
+            />
+            {photoFile && (
+              <p className="mt-2 text-xs text-muted-foreground">تم اختيار: {photoFile.name}</p>
+            )}
+          </div>
+        </div>
         <div className="flex gap-4 pt-4">
           <Button
             type="submit"
@@ -190,3 +246,4 @@ export function IdCardRequestForm() {
     </Form>
   );
 }
+

@@ -1,4 +1,4 @@
-import { Link, useLocation } from "wouter";
+﻿import { Link, useLocation } from "wouter";
 import { Moon, Sun, LogOut, User, Settings, LayoutDashboard, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -23,6 +23,7 @@ export function Header() {
     { href: "/", label: "الرئيسية", testId: "nav-home" },
     { href: "/services", label: "الخدمات", testId: "nav-services" },
     { href: "/appointments", label: "المواعيد", testId: "nav-appointments" },
+    { href: "/wallet", label: "المحفظة الرقمية", testId: "nav-wallet" },
     ...(isAdmin ? [{ href: "/admin", label: "لوحة التحكم", testId: "nav-admin" }] : []),
   ];
 
@@ -150,3 +151,5 @@ export function Header() {
     </header>
   );
 }
+
+

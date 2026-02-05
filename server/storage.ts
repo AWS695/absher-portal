@@ -5,6 +5,9 @@ import {
   appointments,
   requestComments,
   requestHistory,
+  requestAttachments,
+  digitalIdCards,
+  walletShareTokens,
   type User, 
   type InsertUser,
   type Request,
@@ -16,7 +19,13 @@ import {
   type RequestComment,
   type InsertRequestComment,
   type RequestHistory,
-  type InsertRequestHistory
+  type InsertRequestHistory,
+  type RequestAttachment,
+  type InsertRequestAttachment,
+  type DigitalIdCard,
+  type InsertDigitalIdCard,
+  type WalletShareToken,
+  type InsertWalletShareToken
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte, count, like, or, sql } from "drizzle-orm";
@@ -52,6 +61,19 @@ export interface IStorage {
   
   createRequestHistory(history: InsertRequestHistory): Promise<RequestHistory>;
   getRequestHistory(requestId: string): Promise<RequestHistory[]>;
+  
+  createRequestAttachment(attachment: InsertRequestAttachment): Promise<RequestAttachment>;
+  getRequestAttachments(requestId: string): Promise<RequestAttachment[]>;
+  getRequestAttachment(id: string): Promise<RequestAttachment | undefined>;
+  getNextAttachmentVersion(requestId: string, documentType: string): Promise<number>;
+
+  createDigitalIdCard(card: InsertDigitalIdCard): Promise<DigitalIdCard>;
+  getDigitalIdCardsByUserId(userId: string): Promise<DigitalIdCard[]>;
+  getDigitalIdCardById(id: string): Promise<DigitalIdCard | undefined>;
+  getDigitalIdCardByUserAndType(userId: string, type: string): Promise<DigitalIdCard | undefined>;
+
+  createWalletShareToken(token: InsertWalletShareToken): Promise<WalletShareToken>;
+  getWalletShareToken(token: string): Promise<WalletShareToken | undefined>;
   
   getAuditLogsFiltered(filters: { action?: string; userId?: string; startDate?: Date; endDate?: Date }): Promise<AuditLog[]>;
   getPendingRequestsOlderThan(hours: number): Promise<Request[]>;
@@ -231,6 +253,68 @@ export class DatabaseStorage implements IStorage {
       .from(requestHistory)
       .where(eq(requestHistory.requestId, requestId))
       .orderBy(desc(requestHistory.createdAt));
+  }
+
+  async createRequestAttachment(insertAttachment: InsertRequestAttachment): Promise<RequestAttachment> {
+    const [attachment] = await db.insert(requestAttachments).values(insertAttachment).returning();
+    return attachment;
+  }
+
+  async getRequestAttachments(requestId: string): Promise<RequestAttachment[]> {
+    return await db
+      .select()
+      .from(requestAttachments)
+      .where(eq(requestAttachments.requestId, requestId))
+      .orderBy(desc(requestAttachments.createdAt));
+  }
+
+  async getRequestAttachment(id: string): Promise<RequestAttachment | undefined> {
+    const [attachment] = await db.select().from(requestAttachments).where(eq(requestAttachments.id, id));
+    return attachment || undefined;
+  }
+
+  async getNextAttachmentVersion(requestId: string, documentType: string): Promise<number> {
+    const [result] = await db
+      .select({ maxVersion: sql<number>`max(${requestAttachments.version})` })
+      .from(requestAttachments)
+      .where(and(eq(requestAttachments.requestId, requestId), eq(requestAttachments.documentType, documentType)));
+    return (result?.maxVersion ?? 0) + 1;
+  }
+
+  async createDigitalIdCard(insertCard: InsertDigitalIdCard): Promise<DigitalIdCard> {
+    const [card] = await db.insert(digitalIdCards).values(insertCard).returning();
+    return card;
+  }
+
+  async getDigitalIdCardsByUserId(userId: string): Promise<DigitalIdCard[]> {
+    return await db
+      .select()
+      .from(digitalIdCards)
+      .where(eq(digitalIdCards.userId, userId))
+      .orderBy(desc(digitalIdCards.createdAt));
+  }
+
+  async getDigitalIdCardById(id: string): Promise<DigitalIdCard | undefined> {
+    const [card] = await db.select().from(digitalIdCards).where(eq(digitalIdCards.id, id));
+    return card || undefined;
+  }
+
+  async getDigitalIdCardByUserAndType(userId: string, type: string): Promise<DigitalIdCard | undefined> {
+    const [card] = await db
+      .select()
+      .from(digitalIdCards)
+      .where(and(eq(digitalIdCards.userId, userId), eq(digitalIdCards.type, type)));
+    return card || undefined;
+  }
+
+  async createWalletShareToken(insertToken: InsertWalletShareToken): Promise<WalletShareToken> {
+    const [token] = await db.insert(walletShareTokens).values(insertToken).returning();
+    return token;
+  }
+
+  async getWalletShareToken(token: string): Promise<WalletShareToken | undefined> {
+    const [tokenRow] = await db.select().from(walletShareTokens).where(eq(walletShareTokens.token, token));
+    return tokenRow || undefined;
   }
 
   async getAuditLogsFiltered(filters: { action?: string; userId?: string; startDate?: Date; endDate?: Date }): Promise<AuditLog[]> {

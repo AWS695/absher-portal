@@ -7,6 +7,10 @@ import { requireAuth, requireAdmin, requireReviewer } from "./middleware/auth";
 import { sendRequestNotification, handleInteraction, sendLoginNotification } from "./discord";
 import nacl from "tweetnacl";
 import bcrypt from "bcryptjs";
+import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+import multer from "multer";
 
 const createRequestSchema = z.object({
   type: z.enum([
@@ -42,12 +46,52 @@ const ADMIN_USERNAMES = [
   "ar_454",
 ];
 
+const SLA_HOURS_BY_TYPE: Record<string, number> = {
+  vehicle_registration: 48,
+  remove_vehicle_hold: 24,
+  vehicle_transfer: 72,
+  pay_violations: 6,
+  id_card_request: 96,
+  driving_license: 120,
+  remove_service_suspension: 48,
+};
+
+const uploadsRoot = path.resolve(process.cwd(), "uploads");
+const tempUploadsRoot = path.join(uploadsRoot, "tmp");
+if (!fs.existsSync(tempUploadsRoot)) {
+  fs.mkdirSync(tempUploadsRoot, { recursive: true });
+}
+
+const upload = multer({
+  dest: tempUploadsRoot,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = ["application/pdf", "image/jpeg", "image/png"];
+    if (allowed.includes(file.mimetype)) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error("Unsupported file type"));
+  },
+});
+
+const sanitizeSegment = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, "_");
+
 // Discord OAuth configuration
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
-const DISCORD_REDIRECT_URI = process.env.REPLIT_DEV_DOMAIN 
-  ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/discord/callback`
-  : `https://${process.env.REPLIT_DOMAINS?.split(',')[0] || 'localhost:5000'}/api/auth/discord/callback`;
+const defaultHost = process.env.HOST && process.env.HOST !== "0.0.0.0"
+  ? process.env.HOST
+  : "localhost";
+const defaultPort = process.env.PORT || "5000";
+const localRedirect = `http://${defaultHost}:${defaultPort}/api/auth/discord/callback`;
+const DISCORD_REDIRECT_URI =
+  process.env.DISCORD_REDIRECT_URI ||
+  (process.env.REPLIT_DEV_DOMAIN
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/discord/callback`
+    : process.env.REPLIT_DOMAINS
+      ? `https://${process.env.REPLIT_DOMAINS.split(",")[0]}/api/auth/discord/callback`
+      : localRedirect);
 
 export async function registerRoutes(
   httpServer: Server,
@@ -511,6 +555,201 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/requests/:id/insights", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const request = await storage.getRequest(id);
+      if (!request) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+
+      const user = req.user!;
+      if (request.userId !== user.id && user.role !== "admin" && user.role !== "reviewer") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const createdAt = request.createdAt ? new Date(request.createdAt) : new Date();
+      const slaHours = SLA_HOURS_BY_TYPE[request.type] ?? 48;
+      const totalMs = slaHours * 60 * 60 * 1000;
+      const elapsedMs = Date.now() - createdAt.getTime();
+      const rawProgress = Math.round((elapsedMs / totalMs) * 100);
+      const progress =
+        request.status === "pending"
+          ? Math.min(95, Math.max(5, rawProgress))
+          : 100;
+      const eta =
+        request.status === "pending"
+          ? new Date(createdAt.getTime() + totalMs)
+          : null;
+
+      let stage = "استلام الطلب";
+      if (request.status === "approved") {
+        stage = "مكتمل";
+      } else if (request.status === "rejected") {
+        stage = "مرفوض";
+      } else if (progress >= 70) {
+        stage = "التحقق النهائي";
+      } else if (progress >= 35) {
+        stage = "قيد المراجعة";
+      }
+
+      const history = await storage.getRequestHistory(request.id);
+      const lastUpdateAt = history[0]?.createdAt || request.updatedAt || request.createdAt;
+
+      res.json({
+        stage,
+        progress,
+        eta,
+        slaHours,
+        lastUpdateAt,
+      });
+    } catch (error) {
+      console.error("Get request insights error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/requests/:id/attachments", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const request = await storage.getRequest(id);
+      if (!request) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+
+      const user = req.user!;
+      if (request.userId !== user.id && user.role !== "admin" && user.role !== "reviewer") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const attachments = await storage.getRequestAttachments(id);
+      res.json(attachments);
+    } catch (error) {
+      console.error("Get attachments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/requests/:id/attachments", requireAuth, upload.array("files", 5), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const request = await storage.getRequest(id);
+      if (!request) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+
+      const user = req.user!;
+      if (request.userId !== user.id && user.role !== "admin" && user.role !== "reviewer") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const files = (req.files || []) as Express.Multer.File[];
+      if (files.length === 0) {
+        return res.status(400).json({ error: "No files uploaded" });
+      }
+
+      const documentType = sanitizeSegment((req.body.documentType || "general").toString());
+      const requestFolder = path.join(uploadsRoot, "requests", request.id, documentType);
+      if (!fs.existsSync(requestFolder)) {
+        fs.mkdirSync(requestFolder, { recursive: true });
+      }
+
+      let nextVersion = await storage.getNextAttachmentVersion(request.id, documentType);
+      const createdAttachments = [];
+
+      for (const file of files) {
+        const originalBase = sanitizeSegment(path.parse(file.originalname).name);
+        const ext = path.extname(file.originalname) || "";
+        const fileName = `${documentType}_v${nextVersion}_${Date.now()}_${originalBase}${ext}`;
+        const finalPath = path.join(requestFolder, fileName);
+
+        fs.renameSync(file.path, finalPath);
+        const buffer = fs.readFileSync(finalPath);
+        const signature = crypto
+          .createHmac("sha256", process.env.SESSION_SECRET || "absher")
+          .update(buffer)
+          .digest("hex");
+
+        const attachment = await storage.createRequestAttachment({
+          requestId: request.id,
+          userId: user.id,
+          documentType,
+          originalName: file.originalname,
+          fileName,
+          mimeType: file.mimetype,
+          size: file.size,
+          version: nextVersion,
+          signature,
+          storagePath: finalPath,
+        });
+        createdAttachments.push(attachment);
+        nextVersion += 1;
+      }
+
+      res.status(201).json(createdAttachments);
+    } catch (error) {
+      console.error("Upload attachments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/attachments/:id", requireAuth, async (req, res) => {
+    try {
+      const attachment = await storage.getRequestAttachment(req.params.id);
+      if (!attachment) {
+        return res.status(404).json({ error: "Attachment not found" });
+      }
+
+      const request = await storage.getRequest(attachment.requestId);
+      if (!request) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+
+      const user = req.user!;
+      if (request.userId !== user.id && user.role !== "admin" && user.role !== "reviewer") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      if (!fs.existsSync(attachment.storagePath)) {
+        return res.status(404).json({ error: "File missing" });
+      }
+
+      res.download(attachment.storagePath, attachment.originalName);
+    } catch (error) {
+      console.error("Download attachment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/attachments/:id/preview", requireAuth, async (req, res) => {
+    try {
+      const attachment = await storage.getRequestAttachment(req.params.id);
+      if (!attachment) {
+        return res.status(404).json({ error: "Attachment not found" });
+      }
+
+      const request = await storage.getRequest(attachment.requestId);
+      if (!request) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+
+      const user = req.user!;
+      if (request.userId !== user.id && user.role !== "admin" && user.role !== "reviewer") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      if (!fs.existsSync(attachment.storagePath)) {
+        return res.status(404).json({ error: "File missing" });
+      }
+
+      res.setHeader("Content-Type", attachment.mimeType);
+      res.sendFile(attachment.storagePath);
+    } catch (error) {
+      console.error("Preview attachment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.post("/api/requests", requireAuth, async (req, res) => {
     try {
       const parsed = createRequestSchema.safeParse(req.body);
@@ -529,6 +768,15 @@ export async function registerRoutes(
         action: "request_created",
         targetId: request.id,
         details: `New ${parsed.data.type} request submitted`,
+      });
+
+      await storage.createRequestHistory({
+        requestId: request.id,
+        userId: req.user!.id,
+        action: "request_created",
+        previousStatus: null,
+        newStatus: request.status,
+        details: "تم إنشاء الطلب",
       });
 
       // Discord notification disabled
@@ -558,6 +806,11 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Invalid update data", details: parsed.error.errors });
       }
 
+      const existingRequest = await storage.getRequest(id);
+      if (!existingRequest) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+
       const request = await storage.updateRequest(id, {
         status: parsed.data.status,
         reviewNote: parsed.data.reviewNote,
@@ -568,12 +821,66 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Request not found" });
       }
 
+      if (existingRequest.status !== parsed.data.status) {
+        await storage.createRequestHistory({
+          requestId: request.id,
+          userId: req.user!.id,
+          action: `request_${parsed.data.status}`,
+          previousStatus: existingRequest.status,
+          newStatus: parsed.data.status,
+          details: parsed.data.reviewNote || `Request ${parsed.data.status}`,
+        });
+      }
+
       await storage.createAuditLog({
         userId: req.user!.id,
         action: `request_${parsed.data.status}`,
         targetId: id,
         details: parsed.data.reviewNote || `Request ${parsed.data.status}`,
       });
+
+      if (
+        parsed.data.status === "approved" &&
+        existingRequest.status !== "approved" &&
+        (request.type === "id_card_request" || request.type === "driving_license")
+      ) {
+        const existingCard = await storage.getDigitalIdCardByUserAndType(request.userId, request.type);
+        if (!existingCard) {
+          let parsedData: Record<string, string> = {};
+          try {
+            parsedData = JSON.parse(request.data || "{}");
+          } catch {
+            parsedData = {};
+          }
+
+          const attachments = await storage.getRequestAttachments(request.id);
+          const photoAttachment = attachments.find((item) => item.documentType === "id_photo");
+
+          const fullName =
+            parsedData.fullName ||
+            parsedData.applicantName ||
+            req.user?.username ||
+            "مستخدم";
+          const idNumber =
+            parsedData.currentIdNumber ||
+            parsedData.nationalId ||
+            "غير متوفر";
+          const issueDate = new Date();
+          const expiresAt = new Date(issueDate);
+          expiresAt.setFullYear(expiresAt.getFullYear() + (request.type === "driving_license" ? 10 : 5));
+
+          await storage.createDigitalIdCard({
+            userId: request.userId,
+            type: request.type,
+            fullName,
+            idNumber,
+            photoAttachmentId: photoAttachment?.id,
+            issueDate,
+            expiresAt,
+            status: "active",
+          });
+        }
+      }
 
       res.json(request);
     } catch (error) {
@@ -739,17 +1046,99 @@ export async function registerRoutes(
   });
 
   // Request History routes - Only reviewers/admins can view internal history
-  app.get("/api/requests/:id/history", requireAuth, requireReviewer, async (req, res) => {
+  app.get("/api/requests/:id/history", requireAuth, async (req, res) => {
     try {
       const request = await storage.getRequest(req.params.id);
       if (!request) {
         return res.status(404).json({ error: "Request not found" });
       }
-      
+
+      const user = req.user!;
+      if (request.userId !== user.id && user.role !== "admin" && user.role !== "reviewer") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
       const history = await storage.getRequestHistory(req.params.id);
       res.json(history);
     } catch (error) {
       console.error("Get request history error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Digital wallet
+  app.get("/api/wallet/cards", requireAuth, async (req, res) => {
+    try {
+      const cards = await storage.getDigitalIdCardsByUserId(req.user!.id);
+      res.json(cards);
+    } catch (error) {
+      console.error("Get wallet cards error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/wallet/cards/:id/share", requireAuth, async (req, res) => {
+    try {
+      const card = await storage.getDigitalIdCardById(req.params.id);
+      if (!card) {
+        return res.status(404).json({ error: "Card not found" });
+      }
+
+      const user = req.user!;
+      if (card.userId !== user.id && user.role !== "admin" && user.role !== "reviewer") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const token = crypto.randomBytes(24).toString("hex");
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+      const shareToken = await storage.createWalletShareToken({
+        cardId: card.id,
+        token,
+        expiresAt,
+      });
+
+      res.json({
+        token: shareToken.token,
+        expiresAt: shareToken.expiresAt,
+        shareUrl: `/wallet/share/${shareToken.token}`,
+      });
+    } catch (error) {
+      console.error("Create share token error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/wallet/share/:token", async (req, res) => {
+    try {
+      const tokenRow = await storage.getWalletShareToken(req.params.token);
+      if (!tokenRow) {
+        return res.status(404).json({ error: "Token not found" });
+      }
+
+      if (new Date() > new Date(tokenRow.expiresAt)) {
+        return res.status(410).json({ error: "Token expired" });
+      }
+
+      const card = await storage.getDigitalIdCardById(tokenRow.cardId);
+      if (!card) {
+        return res.status(404).json({ error: "Card not found" });
+      }
+
+      const maskedId = card.idNumber.length > 4
+        ? `${"*".repeat(Math.max(0, card.idNumber.length - 4))}${card.idNumber.slice(-4)}`
+        : card.idNumber;
+
+      res.json({
+        id: card.id,
+        type: card.type,
+        fullName: card.fullName,
+        idNumber: maskedId,
+        issueDate: card.issueDate,
+        expiresAt: card.expiresAt,
+        status: card.status,
+      });
+    } catch (error) {
+      console.error("Get shared wallet card error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

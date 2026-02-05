@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, pgEnum, integer, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -29,6 +29,12 @@ export const users = pgTable("users", {
   activationToken: text("activation_token"),
   activationTokenExpiresAt: timestamp("activation_token_expires_at"),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const userSessions = pgTable("user_sessions", {
+  sid: varchar("sid").primaryKey(),
+  sess: jsonb("sess").notNull(),
+  expire: timestamp("expire", { withTimezone: false }).notNull(),
 });
 
 export const requests = pgTable("requests", {
@@ -83,12 +89,51 @@ export const requestHistory = pgTable("request_history", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const requestAttachments = pgTable("request_attachments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  requestId: varchar("request_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  documentType: text("document_type").notNull().default("general"),
+  originalName: text("original_name").notNull(),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  size: integer("size").notNull(),
+  version: integer("version").notNull().default(1),
+  signature: text("signature").notNull(),
+  storagePath: text("storage_path").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const digitalIdCards = pgTable("digital_id_cards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  type: text("type").notNull(),
+  fullName: text("full_name").notNull(),
+  idNumber: text("id_number").notNull(),
+  photoAttachmentId: varchar("photo_attachment_id"),
+  issueDate: timestamp("issue_date").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  status: text("status").notNull().default("active"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const walletShareTokens = pgTable("wallet_share_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  cardId: varchar("card_id").notNull(),
+  token: text("token").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true });
 export const insertRequestSchema = createInsertSchema(requests).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
 export const insertAppointmentSchema = createInsertSchema(appointments).omit({ id: true, createdAt: true });
 export const insertRequestCommentSchema = createInsertSchema(requestComments).omit({ id: true, createdAt: true });
 export const insertRequestHistorySchema = createInsertSchema(requestHistory).omit({ id: true, createdAt: true });
+export const insertRequestAttachmentSchema = createInsertSchema(requestAttachments).omit({ id: true, createdAt: true });
+export const insertDigitalIdCardSchema = createInsertSchema(digitalIdCards).omit({ id: true, createdAt: true });
+export const insertWalletShareTokenSchema = createInsertSchema(walletShareTokens).omit({ id: true, createdAt: true });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -102,6 +147,12 @@ export type InsertRequestComment = z.infer<typeof insertRequestCommentSchema>;
 export type RequestComment = typeof requestComments.$inferSelect;
 export type InsertRequestHistory = z.infer<typeof insertRequestHistorySchema>;
 export type RequestHistory = typeof requestHistory.$inferSelect;
+export type InsertRequestAttachment = z.infer<typeof insertRequestAttachmentSchema>;
+export type RequestAttachment = typeof requestAttachments.$inferSelect;
+export type InsertDigitalIdCard = z.infer<typeof insertDigitalIdCardSchema>;
+export type DigitalIdCard = typeof digitalIdCards.$inferSelect;
+export type InsertWalletShareToken = z.infer<typeof insertWalletShareTokenSchema>;
+export type WalletShareToken = typeof walletShareTokens.$inferSelect;
 
 export const vehicleRegistrationSchema = z.object({
   nationalId: z.string().min(10, "رقم الهوية يجب أن يكون 10 أرقام على الأقل"),
